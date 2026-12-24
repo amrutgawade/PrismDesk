@@ -1,121 +1,130 @@
-//! PrismDesk audio — play the device's raw PCM audio via WASAPI (cpal).
+//! PrismDesk audio: plays the phone's raw PCM through the default Windows
+//! output (WASAPI shared mode via cpal).
 //!
-//! scrcpy is run with `audio_codec=raw`, so the audio socket carries 48 kHz
-//! stereo s16le PCM (no decode needed). We feed it to the default Windows output
-//! endpoint, nearest-resampling to the device mix rate. Video-priority: audio
-//! adapts to its own render clock and never gates video.
+//! scrcpy runs with `audio_codec=raw`, so the audio socket carries 48 kHz
+//! stereo s16le with nothing to decode. Video has priority: audio follows its
+//! own clock through an adaptive [`jitter`] buffer and never gates a frame.
 
-use std::collections::VecDeque;
+mod jitter;
+
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{mpsc, Arc, Mutex};
+use std::time::Duration;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{SampleFormat, SizedSample};
+use jitter::Jitter;
 
-const SRC_RATE: f64 = 48000.0; // scrcpy raw audio: 48 kHz stereo
-
-/// Thread-safe handle used by the network thread to push PCM and to mute.
-#[derive(Clone)]
-pub struct AudioSink {
-    buf: Arc<Mutex<VecDeque<f32>>>,
-    muted: Arc<AtomicBool>,
+struct Shared {
+    jitter: Mutex<Jitter>,
+    muted: AtomicBool,
+    broken: AtomicBool,
 }
 
-impl AudioSink {
-    /// Push one raw s16le stereo PCM chunk (as delivered on the audio socket).
-    pub fn push_pcm_s16(&self, bytes: &[u8]) {
-        let mut b = self.buf.lock().unwrap();
-        for s in bytes.chunks_exact(2) {
-            b.push_back(i16::from_le_bytes([s[0], s[1]]) as f32 / 32768.0);
-        }
-        // Bound to ~1 s so a paused consumer can't grow latency.
-        let cap = (SRC_RATE as usize) * 2;
-        while b.len() > cap {
-            b.pop_front();
-        }
-    }
-
-    /// Toggle mute; returns the new muted state.
-    pub fn toggle_mute(&self) -> bool {
-        let m = !self.muted.load(Ordering::Relaxed);
-        self.muted.store(m, Ordering::Relaxed);
-        m
-    }
-}
-
-/// Owns the cpal output stream (kept alive for the session). Not Send — create
-/// and hold it on the main thread; use `sink()` for the producer thread.
+/// Audio output that survives unplugged headphones and default-device changes.
+///
+/// The cpal stream isn't `Send`, so a supervisor thread owns it and rebuilds it
+/// whenever the endpoint fails or the user picks another output in Windows.
 pub struct Player {
-    _stream: cpal::Stream,
-    sink: AudioSink,
-    info: String,
+    shared: Arc<Shared>,
+    _alive: mpsc::Sender<()>,
 }
 
 impl Player {
-    pub fn new() -> Result<Player, String> {
-        let host = cpal::default_host();
-        let device = host.default_output_device().ok_or("no output device")?;
-        let cfg = device.default_output_config().map_err(|e| e.to_string())?;
-        let out_rate = cfg.sample_rate().0 as f64;
-        let ch = cfg.channels() as usize;
-        let fmt = cfg.sample_format();
-        let info = format!("{} Hz, {} ch, {:?}", out_rate as u32, ch, fmt);
+    pub fn new() -> Player {
+        let shared = Arc::new(Shared {
+            jitter: Mutex::new(Jitter::new(jitter::SRC_RATE)),
+            muted: AtomicBool::new(false),
+            broken: AtomicBool::new(true),
+        });
+        let (alive, dropped) = mpsc::channel();
+        let s = shared.clone();
+        std::thread::Builder::new().name("audio-out".into()).spawn(move || supervise(&s, &dropped)).ok();
+        Player { shared, _alive: alive }
+    }
 
-        let buf = Arc::new(Mutex::new(VecDeque::<f32>::new()));
-        let muted = Arc::new(AtomicBool::new(false));
-        let sink = AudioSink { buf: buf.clone(), muted: muted.clone() };
-
-        let step = SRC_RATE / out_rate; // source frames advanced per output frame
-        let mut acc = 0.0f64;
-        let mut priming = true; // fill a small buffer before playing (anti-click)
-        let target = 9600usize; // ~100 ms of stereo @48k to absorb network jitter
-        let config: cpal::StreamConfig = cfg.into();
-        let err_fn = |e| eprintln!("[audio] {e}");
-
-        if fmt != cpal::SampleFormat::F32 {
-            return Err(format!("unsupported output format {fmt:?}"));
+    /// Queue one s16le stereo chunk. Safe to call from any thread.
+    pub fn push(&self, pcm: &[u8]) {
+        if !self.shared.broken.load(Ordering::Relaxed) {
+            self.shared.jitter.lock().unwrap().push_s16(pcm);
         }
-        let stream = device
-            .build_output_stream(
-                &config,
-                move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
-                    let mut b = buf.lock().unwrap();
-                    let m = muted.load(Ordering::Relaxed);
-                    if priming && b.len() >= target {
-                        priming = false;
+    }
+
+    pub fn set_muted(&self, muted: bool) {
+        self.shared.muted.store(muted, Ordering::Relaxed);
+    }
+}
+
+impl Default for Player {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn supervise(shared: &Arc<Shared>, dropped: &mpsc::Receiver<()>) {
+    let host = cpal::default_host();
+    let mut current: Option<(cpal::Stream, String)> = None;
+    loop {
+        let name = host.default_output_device().and_then(|d| d.name().ok());
+        let stale = shared.broken.load(Ordering::Relaxed) || current.as_ref().map(|c| &c.1) != name.as_ref();
+        if stale {
+            current = None; // release the old endpoint first
+            if let (Some(device), Some(name)) = (host.default_output_device(), name) {
+                shared.broken.store(false, Ordering::Relaxed);
+                match open(&device, shared) {
+                    Ok(stream) => current = Some((stream, name)),
+                    Err(e) => {
+                        eprintln!("[audio] {name}: {e}");
+                        shared.broken.store(true, Ordering::Relaxed);
                     }
-                    for frame in data.chunks_mut(ch) {
-                        let play = !priming && !m && b.len() >= 2;
-                        let (l, r) = if play { (b[0], b[1]) } else { (0.0, 0.0) };
-                        for (ci, s) in frame.iter_mut().enumerate() {
-                            *s = if ci == 0 { l } else if ci == 1 { r } else { 0.0 };
-                        }
-                        if !priming {
-                            acc += step;
-                            while acc >= 1.0 && b.len() >= 2 {
-                                b.pop_front();
-                                b.pop_front();
-                                acc -= 1.0;
-                            }
-                            if b.len() < 2 {
-                                priming = true; // underran -> re-prime, avoids click storms
-                            }
-                        }
-                    }
-                },
-                err_fn,
-                None,
-            )
-            .map_err(|e| e.to_string())?;
-        stream.play().map_err(|e| e.to_string())?;
-
-        Ok(Player { _stream: stream, sink, info })
+                }
+            }
+        }
+        // Wakes immediately when the Player is dropped.
+        if dropped.recv_timeout(Duration::from_secs(1)) == Err(mpsc::RecvTimeoutError::Disconnected) {
+            return;
+        }
     }
+}
 
-    pub fn sink(&self) -> AudioSink {
-        self.sink.clone()
+fn open(device: &cpal::Device, shared: &Arc<Shared>) -> Result<cpal::Stream, String> {
+    let supported = device.default_output_config().map_err(|e| e.to_string())?;
+    let config: cpal::StreamConfig = supported.config();
+    *shared.jitter.lock().unwrap() = Jitter::new(f64::from(config.sample_rate.0));
+    let stream = match supported.sample_format() {
+        SampleFormat::F32 => build::<f32>(device, &config, shared),
+        SampleFormat::I16 => build::<i16>(device, &config, shared),
+        SampleFormat::I32 => build::<i32>(device, &config, shared),
+        SampleFormat::U16 => build::<u16>(device, &config, shared),
+        other => return Err(format!("unsupported sample format {other:?}")),
     }
+    .map_err(|e| e.to_string())?;
+    stream.play().map_err(|e| e.to_string())?;
+    println!("[audio] {} Hz, {} ch, {:?}", config.sample_rate.0, config.channels, supported.sample_format());
+    Ok(stream)
+}
 
-    pub fn info(&self) -> &str {
-        &self.info
-    }
+fn build<T: SizedSample + cpal::FromSample<f32>>(
+    device: &cpal::Device,
+    config: &cpal::StreamConfig,
+    shared: &Arc<Shared>,
+) -> Result<cpal::Stream, cpal::BuildStreamError> {
+    let channels = usize::from(config.channels);
+    let (s, failed) = (shared.clone(), shared.clone());
+    let mut mix = Vec::new();
+    device.build_output_stream(
+        config,
+        move |out: &mut [T], _: &cpal::OutputCallbackInfo| {
+            mix.resize(out.len(), 0.0f32);
+            s.jitter.lock().unwrap().pull(&mut mix, channels, s.muted.load(Ordering::Relaxed));
+            for (o, m) in out.iter_mut().zip(&mix) {
+                *o = T::from_sample(*m);
+            }
+        },
+        move |e| {
+            eprintln!("[audio] {e}");
+            failed.broken.store(true, Ordering::Relaxed);
+        },
+        None,
+    )
 }

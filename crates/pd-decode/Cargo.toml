@@ -1,6 +1,6 @@
 [package]
 name = "pd-decode"
-version = "0.1.0"
+version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -8,6 +8,7 @@ publish = false
 
 [dependencies]
 windows-core.workspace = true
+pd-media = { path = "../pd-media" }
 
 [dependencies.windows]
 workspace = true

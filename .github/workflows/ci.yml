@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # rust-toolchain.toml picks the GNU toolchain so contributors don't need
+  # Visual Studio. The runner has it, and MSVC needs no assembler shim.
+  RUSTUP_TOOLCHAIN: stable-x86_64-pc-windows-msvc
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --component clippy,rustfmt
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: msvc-${{ hashFiles('Cargo.lock') }}
+          restore-keys: msvc-
+      # The phase-0 spikes are kept as written.
+      - run: cargo fmt -p pd-audio -p pd-decode -p pd-engine -p pd-media -p pd-render -p sim-adb --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked

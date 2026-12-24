@@ -15,7 +15,9 @@ use std::sync::Once;
 use windows::core::{Interface, Result, GUID};
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11Texture2D, D3D11_TEXTURE2D_DESC};
 use windows::Win32::Media::MediaFoundation::*;
-use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_MULTITHREADED};
+
+use pd_media::Codec;
 
 const MF_VERSION: u32 = 0x0002_0070;
 const MFSTARTUP_LITE: u32 = 0x1;
@@ -28,32 +30,63 @@ static MF_INIT: Once = Once::new();
 pub struct DecodedFrame {
     pub texture: ID3D11Texture2D,
     pub subresource: u32,
+    /// Visible picture inside the texture. Decoder surfaces are padded up to
+    /// whole macroblocks, so the texture is often larger than the picture.
+    pub crop: Crop,
+    pub color: ColorSpace,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct Crop {
+    pub x: u32,
+    pub y: u32,
     pub width: u32,
     pub height: u32,
+}
+
+/// How to turn the stream's YUV into RGB, from its VUI metadata.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub struct ColorSpace {
+    /// BT.601 rather than the BT.709 default.
+    pub bt601: bool,
+    /// Full (0-255) rather than the video-range (16-235) default.
+    pub full_range: bool,
+}
+
+/// Whether this PC has a decoder for `codec`. HEVC needs a Store extension on
+/// most machines, so ask before starting a stream nobody can show.
+pub fn supports(codec: Codec) -> bool {
+    start_mf();
+    instantiate_decoder(subtype(codec)).is_ok()
+}
+
+fn start_mf() {
+    MF_INIT.call_once(|| unsafe {
+        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+        let _ = MFStartup(MF_VERSION, MFSTARTUP_LITE);
+    });
+}
+
+fn subtype(codec: Codec) -> GUID {
+    match codec {
+        Codec::H264 => MFVideoFormat_H264,
+        Codec::H265 => MFVideoFormat_HEVC,
+    }
 }
 
 pub struct Decoder {
     transform: IMFTransform,
     _mgr: IMFDXGIDeviceManager,
-    output_set: bool,
-    width: u32,
-    height: u32,
+    crop: Crop,
+    color: ColorSpace,
 }
 
 impl Decoder {
     /// Create a decoder that decodes onto `device` (share the renderer's device).
-    /// `codec` is "h264" (default) or "h265"/"hevc".
-    pub fn new(device: &ID3D11Device, codec: &str) -> Result<Self> {
-        let subtype = if codec.eq_ignore_ascii_case("h265") || codec.eq_ignore_ascii_case("hevc") {
-            MFVideoFormat_HEVC
-        } else {
-            MFVideoFormat_H264
-        };
+    pub fn new(device: &ID3D11Device, codec: Codec) -> Result<Self> {
+        let subtype = subtype(codec);
+        start_mf();
         unsafe {
-            MF_INIT.call_once(|| {
-                let _ = MFStartup(MF_VERSION, MFSTARTUP_LITE);
-            });
-
             let mut token = 0u32;
             let mut mgr: Option<IMFDXGIDeviceManager> = None;
             MFCreateDXGIDeviceManager(&mut token, &mut mgr)?;
@@ -72,13 +105,7 @@ impl Decoder {
             intype.SetGUID(&MF_MT_SUBTYPE, &subtype)?;
             transform.SetInputType(0, &intype, 0)?;
 
-            let mut me = Self {
-                transform,
-                _mgr: mgr,
-                output_set: false,
-                width: 0,
-                height: 0,
-            };
+            let mut me = Self { transform, _mgr: mgr, crop: Crop::default(), color: ColorSpace::default() };
             // The MS H.264 decoder offers NV12 output right after the input type
             // is set; it must be selected before ProcessInput. The real frame
             // size is re-read from the STREAM_CHANGE once the SPS is parsed.
@@ -87,10 +114,6 @@ impl Decoder {
             me.transform.ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0)?;
             Ok(me)
         }
-    }
-
-    pub fn frame_size(&self) -> (u32, u32) {
-        (self.width, self.height)
     }
 
     /// Feed one Annex-B access unit (or NAL) and drain any ready frames into `out`.
@@ -134,7 +157,7 @@ impl Decoder {
                     let sample = ManuallyDrop::take(&mut bufs[0].pSample);
                     let _events = ManuallyDrop::take(&mut bufs[0].pEvents);
                     if let Some(s) = sample {
-                        if let Some(frame) = extract_frame(&s)? {
+                        if let Some(frame) = extract_frame(&s, self.crop, self.color)? {
                             out.push(frame);
                         }
                     }
@@ -153,11 +176,11 @@ impl Decoder {
         while let Ok(t) = self.transform.GetOutputAvailableType(0, i) {
             if t.GetGUID(&MF_MT_SUBTYPE)? == MFVideoFormat_NV12 {
                 self.transform.SetOutputType(0, &t, 0)?;
-                if let Ok(fs) = t.GetUINT64(&MF_MT_FRAME_SIZE) {
-                    self.width = (fs >> 32) as u32;
-                    self.height = (fs & 0xffff_ffff) as u32;
-                }
-                self.output_set = true;
+                self.crop = visible_area(&t);
+                self.color = ColorSpace {
+                    bt601: t.GetUINT32(&MF_MT_YUV_MATRIX) == Ok(MFVideoTransferMatrix_BT601.0 as u32),
+                    full_range: t.GetUINT32(&MF_MT_VIDEO_NOMINAL_RANGE) == Ok(MFNominalRange_0_255.0 as u32),
+                };
                 return Ok(());
             }
             i += 1;
@@ -168,20 +191,16 @@ impl Decoder {
 
 fn instantiate_decoder(subtype: GUID) -> Result<IMFTransform> {
     unsafe {
-        let input = MFT_REGISTER_TYPE_INFO {
-            guidMajorType: MFMediaType_Video,
-            guidSubtype: subtype,
-        };
-        let output = MFT_REGISTER_TYPE_INFO {
-            guidMajorType: MFMediaType_Video,
-            guidSubtype: MFVideoFormat_NV12,
-        };
+        let input = MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: subtype };
+        let output =
+            MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Video, guidSubtype: MFVideoFormat_NV12 };
         let mut activates: *mut Option<IMFActivate> = std::ptr::null_mut();
         let mut count = 0u32;
         MFTEnumEx(
             MFT_CATEGORY_VIDEO_DECODER,
-            MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_ASYNCMFT | MFT_ENUM_FLAG_HARDWARE
-                | MFT_ENUM_FLAG_SORTANDFILTER,
+            // Synchronous only: vendor async MFTs need an event-driven loop, and
+            // the Microsoft decoders are already hardware (DXVA) accelerated.
+            MFT_ENUM_FLAG_SYNCMFT | MFT_ENUM_FLAG_SORTANDFILTER,
             Some(&input),
             Some(&output),
             &mut activates,
@@ -190,11 +209,10 @@ fn instantiate_decoder(subtype: GUID) -> Result<IMFTransform> {
         if count == 0 || activates.is_null() {
             return Err(windows::core::Error::from(MF_E_TOPO_CODEC_NOT_FOUND));
         }
-        let list = std::slice::from_raw_parts(activates, count as usize);
-        let activate = list[0].clone().expect("null activate");
-        let transform: IMFTransform = activate.ActivateObject()?;
+        // Take ownership of every activate so all of them are released.
+        let list: Vec<_> = (0..count as usize).filter_map(|i| std::ptr::read(activates.add(i))).collect();
         CoTaskMemFree(Some(activates as *const c_void));
-        Ok(transform)
+        list.first().ok_or_else(|| windows::core::Error::from(MF_E_TOPO_CODEC_NOT_FOUND))?.ActivateObject()
     }
 }
 
@@ -214,23 +232,38 @@ unsafe fn make_input_sample(data: &[u8], pts_100ns: i64) -> Result<IMFSample> {
     Ok(sample)
 }
 
-unsafe fn extract_frame(sample: &IMFSample) -> Result<Option<DecodedFrame>> {
+/// The visible rectangle of an output type: the display aperture when the
+/// stream is cropped, otherwise the whole frame.
+unsafe fn visible_area(t: &IMFMediaType) -> Crop {
+    let mut area = MFVideoArea::default();
+    let bytes = std::slice::from_raw_parts_mut(
+        std::ptr::from_mut(&mut area).cast::<u8>(),
+        std::mem::size_of::<MFVideoArea>(),
+    );
+    if t.GetBlob(&MF_MT_MINIMUM_DISPLAY_APERTURE, bytes, None).is_ok() && area.Area.cx > 0 {
+        return Crop {
+            x: area.OffsetX.value.max(0) as u32,
+            y: area.OffsetY.value.max(0) as u32,
+            width: area.Area.cx as u32,
+            height: area.Area.cy.max(1) as u32,
+        };
+    }
+    let size = t.GetUINT64(&MF_MT_FRAME_SIZE).unwrap_or(0);
+    Crop { x: 0, y: 0, width: (size >> 32) as u32, height: size as u32 }
+}
+
+unsafe fn extract_frame(sample: &IMFSample, crop: Crop, color: ColorSpace) -> Result<Option<DecodedFrame>> {
     let buffer = sample.GetBufferByIndex(0)?;
     let dxgi: IMFDXGIBuffer = buffer.cast()?;
 
     let mut ppv: *mut c_void = std::ptr::null_mut();
     dxgi.GetResource(&ID3D11Texture2D::IID, &mut ppv)?;
     let texture = ID3D11Texture2D::from_raw(ppv);
-
     let subresource = dxgi.GetSubresourceIndex()?;
 
     let mut desc = D3D11_TEXTURE2D_DESC::default();
     texture.GetDesc(&mut desc);
-
-    Ok(Some(DecodedFrame {
-        texture,
-        subresource,
-        width: desc.Width,
-        height: desc.Height,
-    }))
+    let fits = crop.width > 0 && crop.x + crop.width <= desc.Width && crop.y + crop.height <= desc.Height;
+    let crop = if fits { crop } else { Crop { x: 0, y: 0, width: desc.Width, height: desc.Height } };
+    Ok(Some(DecodedFrame { texture, subresource, crop, color }))
 }

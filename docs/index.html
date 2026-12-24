@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PrismDesk</title>
-<meta name="description" content="Low-latency Android screen mirroring & control for Windows. Free & open source.">
+<title>PrismDesk: your Android phone on Windows</title>
+<meta name="description" content="See and control your Android phone from Windows, over USB or Wi-Fi. Free and open source.">
 <meta property="og:title" content="PrismDesk">
-<meta property="og:description" content="Your Android, mirrored to Windows — sharp, smooth, and instant.">
+<meta property="og:description" content="See and control your Android phone from Windows, over USB or Wi-Fi.">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://amrutgawade.github.io/PrismDesk/dashboard.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
@@ -47,6 +48,7 @@
     background:linear-gradient(135deg,var(--cyan),var(--accent));box-shadow:0 0 16px -2px var(--accent)}
   .nav-links{margin-left:auto;display:flex;align-items:center;gap:8px}
   .nav-links a{color:var(--text2);font-size:14px;font-weight:500;padding:8px 12px;border-radius:8px}
+  .nav-links a.btn-primary{color:#fff}
   .nav-links a:hover{color:var(--text)}
   .btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;
     padding:10px 16px;border-radius:10px;border:1px solid transparent;cursor:pointer;transition:.16s}
@@ -75,26 +77,8 @@
   .prism-stage svg{width:100%;height:auto;display:block}
 
   /* product preview window */
-  .preview{margin:56px auto 0;max-width:520px;border:1px solid var(--border);border-radius:16px;
-    background:var(--surface);box-shadow:0 40px 80px -40px rgba(0,0,0,.9),0 0 0 1px rgba(255,255,255,.02);overflow:hidden}
-  .pv-bar{display:flex;align-items:center;gap:7px;padding:11px 14px;border-bottom:1px solid var(--border);
-    background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
-  .pv-bar i{width:10px;height:10px;border-radius:50%;display:block}
-  .pv-body{padding:18px;text-align:left}
-  .pv-head{display:flex;align-items:center;gap:9px}
-  .pv-rule{height:2px;border-radius:2px;margin:12px 0;background:linear-gradient(90deg,var(--cyan),var(--accent))}
-  .pv-card{position:relative;border:1px solid rgba(139,92,246,.4);border-radius:12px;background:var(--surface);
-    padding:14px;box-shadow:0 10px 30px -18px #000}
-  .pv-card::before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;
-    background:linear-gradient(180deg,var(--cyan),var(--accent))}
-  .pv-devico{width:34px;height:34px;border-radius:9px;border:1px solid var(--border);background:var(--surface2);
-    display:grid;place-items:center;color:var(--text2)}
-  .pv-badge{font-size:10px;font-weight:600;letter-spacing:.04em;color:var(--cyan);
-    background:rgba(52,224,212,.13);border:1px solid rgba(52,224,212,.3);border-radius:999px;padding:2px 7px}
-  .pv-ctl{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;color:var(--text2);
-    background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:7px 10px}
-  .pv-ctl svg{width:14px;height:14px}
-  .pv-rec{color:var(--live);background:rgba(239,68,68,.13);border-color:rgba(239,68,68,.35)}
+  .shot{display:block;width:100%;max-width:900px;height:auto;margin:56px auto 0;border-radius:12px;
+    outline:1px solid rgba(255,255,255,.1);outline-offset:-1px;box-shadow:0 40px 80px -40px rgba(0,0,0,.9)}
 
   /* features */
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
@@ -106,7 +90,7 @@
   .feat h3{font-size:16px;font-weight:600}
   .feat p{margin:6px 0 0;color:var(--text2);font-size:14px;line-height:1.5}
   .sec-head{max-width:60ch;margin-bottom:36px}
-  .sec-head h2{font-size:clamp(28px,4vw,40px);margin-top:12px;letter-spacing:-.03em}
+  .sec-head h2{font-size:clamp(28px,4vw,40px);line-height:1.15;margin-top:12px;letter-spacing:-.03em}
   .sec-head p{color:var(--text2);font-size:17px;margin:14px 0 0}
 
   /* under the hood */
@@ -172,10 +156,10 @@
     <div class="badges">
       <span class="pill"><span class="dot"></span>Free &amp; open source</span>
       <span class="pill">Windows 10 / 11</span>
-      <span class="pill mono">v0.1.0</span>
+      <span class="pill mono">v0.2.0</span>
     </div>
     <h1 class="hero">Your Android, mirrored to Windows — <span class="grad">sharp, smooth, instant.</span></h1>
-    <p class="sub">A premium, low-latency screen mirror and control app. Hardware-decoded on your GPU and presented flip-model, so what you see is as close to real-time as Windows gets.</p>
+    <p class="sub">See and control your phone from Windows, over USB or Wi-Fi. Decoded on your GPU and shown the moment it arrives.</p>
     <div class="cta">
       <a class="btn btn-primary" href="#download">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
@@ -186,7 +170,7 @@
         View on GitHub
       </a>
     </div>
-    <p class="under-cta">Connect over USB, click <span class="mono">Start Mirror</span> — you're in. adb is bundled; nothing else to install.</p>
+    <p class="under-cta">Plug in, click <span class="mono">Start mirroring</span>, done. adb is bundled; there is nothing else to install.</p>
 
     <!-- prism refraction: a white beam split into the cyan→violet spectrum -->
     <div class="prism-stage" aria-hidden="true">
@@ -219,42 +203,7 @@
       </svg>
     </div>
 
-    <!-- product preview -->
-    <div class="preview" role="img" aria-label="PrismDesk dashboard preview showing a POCO X6 Pro 5G mirroring">
-      <div class="pv-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
-      <div class="pv-body">
-        <div class="pv-head">
-          <span class="diamond" style="width:13px;height:13px"></span>
-          <b style="font-size:15px">PrismDesk</b>
-          <span class="pv-badge" style="color:var(--accent);background:var(--accent-weak);border-color:transparent">v0.1</span>
-          <span style="margin-left:auto;color:var(--dim);font-size:12px">1 device</span>
-        </div>
-        <div class="pv-rule"></div>
-        <div class="pv-card">
-          <div style="display:flex;gap:11px;align-items:flex-start">
-            <div class="pv-devico">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="2.5"/><path d="M12 18h.01"/></svg>
-            </div>
-            <div style="flex:1">
-              <div style="display:flex;align-items:center;gap:7px">
-                <span style="width:7px;height:7px;border-radius:50%;background:var(--cyan);display:inline-block"></span>
-                <b style="font-size:15px">POCO X6 Pro 5G</b>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;margin-top:5px">
-                <span class="pv-badge">USB</span>
-                <span class="mono" style="font-size:11.5px;color:var(--dim)">2311DRK48I</span>
-              </div>
-            </div>
-            <span class="pv-ctl" style="color:var(--live);border-color:rgba(239,68,68,.4);background:transparent">Stop</span>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:12px">
-            <span class="pv-ctl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>Snapshot</span>
-            <span class="pv-ctl pv-rec"><svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>0:14</span>
-            <span class="pv-ctl"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>Mute</span>
-          </div>
-        </div>
-      </div>
-    </div>
+    <img class="shot" src="dashboard.png" width="1292" height="721" alt="The PrismDesk dashboard: a Pixel 9 Pro is being mirrored, with buttons to take a screenshot, record, mute, rotate and turn the phone's screen off.">
   </div>
 </header>
 
@@ -262,19 +211,19 @@
   <div class="wrap">
     <div class="sec-head">
       <span class="eyebrow">Everything you need</span>
-      <h2>A full control plane, not just a screen cast.</h2>
-      <p>Mirror, control, capture, and record — from a minimal window OBS can grab, with per-device settings that persist.</p>
+      <h2>Everything you do on the phone, from your PC.</h2>
+      <p>One clean window per phone, with its own settings. OBS can capture it too.</p>
     </div>
     <div class="grid">
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>Instant USB mirror</h3><p>Plug in, click Start Mirror, and your screen is live in a dedicated window — no setup, no accounts.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><h3>Built for low latency</h3><p>Present-on-arrival, drop-to-latest, and a frame-latency-1 swapchain so lag can never accumulate.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg></div><h3>Full control</h3><p>Mouse taps &amp; swipes, wheel scroll, right-click Back, and real keyboard input — type straight into the phone.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div><h3>Device audio</h3><p>Hear your phone through your PC in sync with the video, with a one-key mute toggle.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="m10 10 5 3-5 3v-6z"/></svg></div><h3>Record &amp; snapshot</h3><p>Ctrl+R records MP4 with audio; Ctrl+S grabs a full-resolution PNG — or trigger both from the dashboard.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="14" x="8" y="6" rx="1.5"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M8 20v0a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2"/></svg></div><h3>Two-way clipboard</h3><p>Copy on the phone and paste on the PC — and Ctrl+V the other way. Text just flows both directions.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="18" x="3" y="3" rx="1.5"/><rect width="7" height="18" x="14" y="3" rx="1.5"/></svg></div><h3>Multiple devices</h3><p>Mirror several phones at once, each in its own window with independent capture controls.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></div><h3>Auto-reconnect</h3><p>Unplug, sleep, or wander out of range — the window stays put and resumes the moment it's back.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></div><h3>Quality presets</h3><p>Balanced, Crisp, or Low-latency — tune resolution, bitrate, and fps per device. Your choices are remembered.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>USB or Wi-Fi</h3><p>Plug in and click once. Or scan a QR code and skip the cable altogether.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><h3>Low latency</h3><p>Frames are shown as they arrive. Late ones are dropped, never queued, so lag can't build up.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg></div><h3>Full control</h3><p>Tap, swipe, scroll, pinch and type. Back, Home, volume and rotate sit beside the picture.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div><h3>Sound</h3><p>Hear the phone through your PC. It follows you when you switch headphones.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="m10 10 5 3-5 3v-6z"/></svg></div><h3>Recording that survives</h3><p>MP4 with sound, split cleanly when the phone rotates, and still playable if the app is cut off mid-recording.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="14" x="8" y="6" rx="1.5"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M8 20v0a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2"/></svg></div><h3>Clipboard and files</h3><p>Copy on one, paste on the other. Drop an app to install it, or a file to copy it over.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="18" x="3" y="3" rx="1.5"/><rect width="7" height="18" x="14" y="3" rx="1.5"/></svg></div><h3>Several phones</h3><p>Mirror more than one at once, each in its own window with its own settings.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></div><h3>Picks up again</h3><p>Pull the cable or let the phone sleep. The window waits, then carries on.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></div><h3>Quality presets</h3><p>Balanced, Crisp, Low latency, or your own mix, remembered for each phone.</p></div>
     </div>
   </div>
 </section>
@@ -284,23 +233,23 @@
     <div class="sec-head">
       <span class="eyebrow">Under the hood</span>
       <h2>Engineered for the shortest path to your screen.</h2>
-      <p>No FFmpeg, no jitter buffer, no browser in the middle. Just a tight native pipeline from the phone's encoder to your monitor.</p>
+      <p>No FFmpeg, no browser and no video buffer. Just a short native path, written in Rust, from the phone's encoder to your monitor.</p>
     </div>
     <div class="pillars">
       <div class="pillar">
-        <div class="k">Media Foundation · NVDEC</div>
+        <div class="k">Media Foundation</div>
         <h3>Hardware decode</h3>
-        <p>H.264/H.265 is decoded on the GPU straight to NV12 textures that never leave VRAM — one copy, then a BT.709 shader.</p>
+        <p>H.264 and HEVC are decoded on the GPU into textures that never leave video memory.</p>
       </div>
       <div class="pillar">
         <div class="k">D3D11 · flip-model</div>
-        <h3>Zero-lag presentation</h3>
-        <p>A flip-model waitable swapchain with maximum frame latency of 1, pinned to your NVIDIA GPU and VRR-aware.</p>
+        <h3>Straight to the screen</h3>
+        <p>A flip-model swapchain that holds one frame at most, and works with variable refresh rates.</p>
       </div>
       <div class="pillar">
-        <div class="k">scrcpy · adb reverse</div>
-        <h3>Direct USB transport</h3>
-        <p>A scrcpy-compatible reverse tunnel streams frames over USB with no jitter buffer, so nothing sits between capture and decode.</p>
+        <div class="k">scrcpy · adb</div>
+        <h3>A direct line to the phone</h3>
+        <p>scrcpy's own server captures the screen and streams it through adb. Nothing passes through the cloud.</p>
       </div>
     </div>
   </div>
@@ -320,10 +269,10 @@
       </div>
       <div class="req">
         <span><b>Windows 10 / 11</b> · 64-bit</span>
-        <span><b>Dedicated GPU</b> · NVIDIA GTX 1650+ recommended (auto-selected)</span>
+        <span><b>Any GPU</b> with H.264 decoding · developed on a GTX 1650</span>
         <span><b>Android</b> with USB debugging · adb bundled</span>
       </div>
-      <p class="note">Self-contained — no extra runtimes to install. Installer and portable ZIP both included. The build is currently unsigned, so on first launch Windows SmartScreen may say “Unknown publisher” — click <b>More info → Run anyway</b>.</p>
+      <p class="note">There are no runtimes to install. The build isn't code-signed, so Windows SmartScreen may say “Unknown publisher” the first time. Click <b>More info → Run anyway</b>.</p>
     </div>
   </div>
 </section>
@@ -333,7 +282,7 @@
     <div class="foot-top">
       <div>
         <div class="brand" style="font-size:18px"><span class="diamond"></span>PrismDesk</div>
-        <p style="margin:12px 0 0;max-width:34ch;color:var(--text2);font-size:14px">Low-latency Android screen mirroring &amp; control for Windows.</p>
+        <p style="margin:12px 0 0;max-width:34ch;color:var(--text2);font-size:14px">See and control your Android phone from Windows.</p>
       </div>
       <div class="foot-links">
         <a href="https://github.com/amrutgawade/PrismDesk" target="_blank" rel="noopener">

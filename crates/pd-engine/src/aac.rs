@@ -6,7 +6,9 @@ use std::mem::ManuallyDrop;
 
 use windows::core::Result;
 use windows::Win32::Media::MediaFoundation::*;
-use windows::Win32::System::Com::CoTaskMemFree;
+use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_MULTITHREADED};
+
+use crate::log;
 
 const MF_VERSION: u32 = 0x0002_0070;
 const MFSTARTUP_LITE: u32 = 0x1;
@@ -18,10 +20,11 @@ pub struct AacEncoder {
 }
 
 impl AacEncoder {
-    /// 48 kHz stereo, `bitrate` bits/sec (e.g. 128000).
+    /// 48 kHz stereo, `bitrate` bits/sec (96, 128, 160 or 192 kbps).
     pub fn new(bitrate: u32) -> Result<AacEncoder> {
         unsafe {
-            MFStartup(MF_VERSION, MFSTARTUP_LITE).ok();
+            let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+            MFStartup(MF_VERSION, MFSTARTUP_LITE)?;
 
             let transform = instantiate_aac_encoder()?;
 
@@ -63,7 +66,7 @@ impl AacEncoder {
             let sample = match make_pcm_sample(pcm, self.time_100ns, dur) {
                 Ok(s) => s,
                 Err(e) => {
-                    eprintln!("[aac] make_sample: {e:?}");
+                    log!("[aac] make_sample: {e:?}");
                     return;
                 }
             };
@@ -75,7 +78,7 @@ impl AacEncoder {
                     let _ = self.transform.ProcessInput(0, &sample, 0);
                 }
                 Err(e) => {
-                    eprintln!("[aac] ProcessInput: {e:?}");
+                    log!("[aac] ProcessInput: {e:?}");
                     return;
                 }
             }
@@ -119,7 +122,7 @@ impl AacEncoder {
                     let _ = ManuallyDrop::take(&mut bufs[0].pSample);
                     let _ = ManuallyDrop::take(&mut bufs[0].pEvents);
                     if e.code() != MF_E_TRANSFORM_NEED_MORE_INPUT {
-                        eprintln!("[aac] ProcessOutput: {e:?}");
+                        log!("[aac] ProcessOutput: {e:?}");
                     }
                     return; // NEED_MORE_INPUT or done
                 }
@@ -130,14 +133,10 @@ impl AacEncoder {
 
 fn instantiate_aac_encoder() -> Result<IMFTransform> {
     unsafe {
-        let input = MFT_REGISTER_TYPE_INFO {
-            guidMajorType: MFMediaType_Audio,
-            guidSubtype: MFAudioFormat_PCM,
-        };
-        let output = MFT_REGISTER_TYPE_INFO {
-            guidMajorType: MFMediaType_Audio,
-            guidSubtype: MFAudioFormat_AAC,
-        };
+        let input =
+            MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Audio, guidSubtype: MFAudioFormat_PCM };
+        let output =
+            MFT_REGISTER_TYPE_INFO { guidMajorType: MFMediaType_Audio, guidSubtype: MFAudioFormat_AAC };
         let mut activates: *mut Option<IMFActivate> = std::ptr::null_mut();
         let mut count = 0u32;
         MFTEnumEx(
@@ -151,12 +150,10 @@ fn instantiate_aac_encoder() -> Result<IMFTransform> {
         if count == 0 || activates.is_null() {
             return Err(windows::core::Error::from(MF_E_TOPO_CODEC_NOT_FOUND));
         }
-        let activate = std::slice::from_raw_parts(activates, count as usize)[0]
-            .clone()
-            .expect("null activate");
-        let t: IMFTransform = activate.ActivateObject()?;
+        // Take ownership of every activate so all of them are released.
+        let list: Vec<_> = (0..count as usize).filter_map(|i| std::ptr::read(activates.add(i))).collect();
         CoTaskMemFree(Some(activates as *const c_void));
-        Ok(t)
+        list.first().ok_or_else(|| windows::core::Error::from(MF_E_TOPO_CODEC_NOT_FOUND))?.ActivateObject()
     }
 }
 

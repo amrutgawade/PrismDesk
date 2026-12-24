@@ -1,15 +1,17 @@
 ; PrismDesk installer (NSIS + Modern UI 2).
 ; Per-user install (no admin / no UAC) into %LOCALAPPDATA%\Programs\PrismDesk.
-; Packages the assembled portable folder from ..\dist\PrismDesk\.
-; Build:  makensis packaging\installer.nsi   (see make-installer.ps1)
+; Packages the assembled portable folder from ..\target\package\PrismDesk\.
+; Build:  powershell -File packaging\make-installer.ps1   (passes /DAPPVER)
 
 Unicode true
 !include "MUI2.nsh"
 
 !define APPNAME    "PrismDesk"
-!define APPVER     "0.1.0"
+!ifndef APPVER
+  !error "Pass /DAPPVER=x.y.z (make-installer.ps1 does)"
+!endif
 !define PUBLISHER  "Amrut Gawade"
-!define SRC        "..\dist\PrismDesk"
+!define SRC        "..\target\package\PrismDesk"
 !define ICON       "..\crates\pd-engine\assets\icon\prismdesk.ico"
 !define UNINSTKEY  "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APPNAME}"
 
@@ -21,7 +23,7 @@ InstallDirRegKey HKCU "Software\${APPNAME}" "InstallDir"
 ShowInstDetails show
 ShowUnInstDetails show
 
-VIProductVersion "0.1.0.0"
+VIProductVersion "${APPVER}.0"
 VIAddVersionKey "ProductName" "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPNAME} setup"
 VIAddVersionKey "CompanyName" "${PUBLISHER}"
@@ -42,18 +44,45 @@ VIAddVersionKey "ProductVersion" "${APPVER}.0"
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "English"
 
+; Files in use can't be replaced. adb keeps a server running from our folder;
+; stop it. If PrismDesk itself is open, ask rather than killing a recording.
+!macro StopRunning un
+Function ${un}StopRunning
+  IfFileExists "$INSTDIR\platform-tools\adb.exe" 0 +2
+    nsExec::Exec '"$INSTDIR\platform-tools\adb.exe" kill-server'
+  Pop $0
+  IfFileExists "$INSTDIR\${APPNAME}.exe" 0 done
+  again:
+    ClearErrors
+    FileOpen $0 "$INSTDIR\${APPNAME}.exe" a
+    IfErrors 0 free
+      MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "${APPNAME} is open. Close it and its mirror windows, then choose Retry." /SD IDCANCEL IDRETRY again
+      Abort
+  free:
+    FileClose $0
+  done:
+FunctionEnd
+!macroend
+!insertmacro StopRunning ""
+!insertmacro StopRunning "un."
+
 Section "Install"
   SetOutPath "$INSTDIR"
+  Call StopRunning
   File "${SRC}\PrismDesk.exe"
   File "${SRC}\scrcpy-server-v3.3.1.jar"
   File "${SRC}\prismdesk.ico"
   File "${SRC}\README.txt"
+  File "${SRC}\LICENSE.txt"
+  File "${SRC}\THIRD-PARTY.txt"
 
   SetOutPath "$INSTDIR\platform-tools"
   File "${SRC}\platform-tools\adb.exe"
   File "${SRC}\platform-tools\AdbWinApi.dll"
   File "${SRC}\platform-tools\AdbWinUsbApi.dll"
+  File "${SRC}\platform-tools\NOTICE.txt"
 
+  SetOutPath "$INSTDIR" ; the shortcuts' working folder
   ; Shortcuts (Start Menu + Desktop).
   CreateDirectory "$SMPROGRAMS\${APPNAME}"
   CreateShortcut "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk" "$INSTDIR\${APPNAME}.exe" "" "$INSTDIR\prismdesk.ico"
@@ -77,12 +106,19 @@ Section "Install"
 SectionEnd
 
 Section "Uninstall"
+  Call un.StopRunning
   Delete "$INSTDIR\PrismDesk.exe"
   Delete "$INSTDIR\scrcpy-server-v3.3.1.jar"
   Delete "$INSTDIR\prismdesk.ico"
   Delete "$INSTDIR\README.txt"
+  Delete "$INSTDIR\LICENSE.txt"
+  Delete "$INSTDIR\THIRD-PARTY.txt"
   Delete "$INSTDIR\Uninstall.exe"
-  RMDir /r "$INSTDIR\platform-tools"
+  Delete "$INSTDIR\platform-tools\adb.exe"
+  Delete "$INSTDIR\platform-tools\AdbWinApi.dll"
+  Delete "$INSTDIR\platform-tools\AdbWinUsbApi.dll"
+  Delete "$INSTDIR\platform-tools\NOTICE.txt"
+  RMDir "$INSTDIR\platform-tools"
   RMDir "$INSTDIR"
 
   Delete "$SMPROGRAMS\${APPNAME}\${APPNAME}.lnk"

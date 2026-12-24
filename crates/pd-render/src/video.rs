@@ -7,18 +7,20 @@
 //! sub-millisecond GPU->GPU move that also frees the decoder surface promptly.
 
 use windows::core::{s, Result};
+
+use crate::layout::Rect;
 use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
 use windows::Win32::Graphics::Direct3D::{
     ID3DBlob, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, D3D_SRV_DIMENSION_TEXTURE2D,
 };
 use windows::Win32::Graphics::Direct3D11::{
-    ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView,
+    ID3D11Buffer, ID3D11Device, ID3D11DeviceContext, ID3D11PixelShader, ID3D11RenderTargetView,
     ID3D11SamplerState, ID3D11ShaderResourceView, ID3D11Texture2D, ID3D11VertexShader,
-    D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_COMPARISON_NEVER,
-    D3D11_CPU_ACCESS_READ, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ,
-    D3D11_SAMPLER_DESC, D3D11_SHADER_RESOURCE_VIEW_DESC, D3D11_SHADER_RESOURCE_VIEW_DESC_0,
-    D3D11_TEX2D_SRV, D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP, D3D11_USAGE_DEFAULT,
-    D3D11_USAGE_STAGING, D3D11_VIEWPORT,
+    D3D11_BIND_CONSTANT_BUFFER, D3D11_BIND_RENDER_TARGET, D3D11_BIND_SHADER_RESOURCE, D3D11_BOX,
+    D3D11_BUFFER_DESC, D3D11_COMPARISON_NEVER, D3D11_CPU_ACCESS_READ, D3D11_FILTER_MIN_MAG_MIP_LINEAR,
+    D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SAMPLER_DESC, D3D11_SHADER_RESOURCE_VIEW_DESC,
+    D3D11_SHADER_RESOURCE_VIEW_DESC_0, D3D11_TEX2D_SRV, D3D11_TEXTURE2D_DESC, D3D11_TEXTURE_ADDRESS_CLAMP,
+    D3D11_USAGE_DEFAULT, D3D11_USAGE_STAGING, D3D11_VIEWPORT,
 };
 use windows::Win32::Graphics::Dxgi::Common::{
     DXGI_FORMAT_B8G8R8A8_UNORM, DXGI_FORMAT_NV12, DXGI_FORMAT_R8G8_UNORM, DXGI_FORMAT_R8_UNORM,
@@ -29,6 +31,12 @@ const SHADER: &str = r#"
 Texture2D<float>  LumaTex   : register(t0);
 Texture2D<float2> ChromaTex : register(t1);
 SamplerState      Samp      : register(s0);
+
+cbuffer Color : register(b0) {
+    float2 Range;   // luma offset, luma scale
+    float2 Chroma;  // chroma scale, unused
+    float4 Matrix;  // V->R, U->G, V->G, U->B
+};
 
 struct VSOut { float4 pos : SV_Position; float2 uv : TEXCOORD0; };
 
@@ -78,17 +86,34 @@ float sampleLumaCatmullRom(float2 uv) {
 float4 ps_main(VSOut i) : SV_Target {
     float  y = sampleLumaCatmullRom(i.uv);
     float2 c = ChromaTex.Sample(Samp, i.uv) - 0.5; // chroma stays bilinear
-    // BT.709, limited (video) range
-    float yy = (y - 16.0 / 255.0) * (255.0 / 219.0);
-    float u  = c.x * (255.0 / 224.0);
-    float v  = c.y * (255.0 / 224.0);
+    float  yy = (y - Range.x) * Range.y;
+    float2 uv = c * Chroma.x;
     float3 rgb = float3(
-        yy + 1.5748 * v,
-        yy - 0.1873 * u - 0.4681 * v,
-        yy + 1.8556 * u);
+        yy + Matrix.x * uv.y,
+        yy - Matrix.y * uv.x - Matrix.z * uv.y,
+        yy + Matrix.w * uv.x);
     return float4(saturate(rgb), 1.0);
 }
 "#;
+
+/// A decoded NV12 picture to show: a texture slice, the visible rectangle
+/// within it, and how its colors are encoded.
+pub struct Picture<'a> {
+    pub texture: &'a ID3D11Texture2D,
+    pub slice: u32,
+    /// x, y, width, height
+    pub crop: (u32, u32, u32, u32),
+    pub bt601: bool,
+    pub full_range: bool,
+}
+
+/// Shader constants for a YUV encoding; mirrors `cbuffer Color`.
+fn color_constants(bt601: bool, full_range: bool) -> [f32; 8] {
+    let (offset, y, c) =
+        if full_range { (0.0, 1.0, 1.0) } else { (16.0 / 255.0, 255.0 / 219.0, 255.0 / 224.0) };
+    let m = if bt601 { [1.402, 0.344_136, 0.714_136, 1.772] } else { [1.5748, 0.187_324, 0.468_124, 1.8556] };
+    [offset, y, c, 0.0, m[0], m[1], m[2], m[3]]
+}
 
 pub struct Video {
     vs: ID3D11VertexShader,
@@ -98,6 +123,8 @@ pub struct Video {
     luma: Option<ID3D11ShaderResourceView>,
     chroma: Option<ID3D11ShaderResourceView>,
     size: (u32, u32),
+    constants: ID3D11Buffer,
+    color: Option<(bool, bool)>,
 }
 
 impl Video {
@@ -123,6 +150,15 @@ impl Video {
             let mut sampler: Option<ID3D11SamplerState> = None;
             device.CreateSamplerState(&samp_desc, Some(&mut sampler))?;
 
+            let desc = D3D11_BUFFER_DESC {
+                ByteWidth: 32,
+                Usage: D3D11_USAGE_DEFAULT,
+                BindFlags: D3D11_BIND_CONSTANT_BUFFER.0 as u32,
+                ..Default::default()
+            };
+            let mut constants: Option<ID3D11Buffer> = None;
+            device.CreateBuffer(&desc, None, Some(&mut constants))?;
+
             Ok(Self {
                 vs: vs.unwrap(),
                 ps: ps.unwrap(),
@@ -131,6 +167,8 @@ impl Video {
                 luma: None,
                 chroma: None,
                 size: (0, 0),
+                constants: constants.unwrap(),
+                color: None,
             })
         }
     }
@@ -165,61 +203,61 @@ impl Video {
         Ok(())
     }
 
-    /// Copy the decoded NV12 slice into our texture and draw it letterboxed.
-    #[allow(clippy::too_many_arguments)]
-    pub fn draw(
+    pub fn size(&self) -> (u32, u32) {
+        self.size
+    }
+
+    /// Copy the visible part of a decoded picture into our own texture. Decoder
+    /// surfaces can't be sampled directly, and this frees them immediately.
+    pub unsafe fn upload(
         &mut self,
         device: &ID3D11Device,
         ctx: &ID3D11DeviceContext,
-        rtv: &ID3D11RenderTargetView,
-        win: (u32, u32),
-        src: &ID3D11Texture2D,
-        src_sub: u32,
-        vid: (u32, u32),
+        p: &Picture,
     ) -> Result<()> {
-        unsafe {
-            self.ensure(device, vid.0, vid.1)?;
-            let nv12 = self.nv12.clone().unwrap();
-
-            ctx.CopySubresourceRegion(&nv12, 0, 0, 0, 0, src, src_sub, None);
-
-            ctx.ClearRenderTargetView(rtv, &[0.0, 0.0, 0.0, 1.0]);
-
-            let (ww, wh) = (win.0 as f32, win.1 as f32);
-            let (vw, vh) = (vid.0 as f32, vid.1 as f32);
-            let scale = (ww / vw).min(wh / vh);
-            let (dw, dh) = (vw * scale, vh * scale);
-            let vp = D3D11_VIEWPORT {
-                TopLeftX: (ww - dw) * 0.5,
-                TopLeftY: (wh - dh) * 0.5,
-                Width: dw,
-                Height: dh,
-                MinDepth: 0.0,
-                MaxDepth: 1.0,
-            };
-            ctx.RSSetViewports(Some(&[vp]));
-
-            let rtvs = [Some(rtv.clone())];
-            ctx.OMSetRenderTargets(Some(&rtvs), None);
-            ctx.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-            ctx.VSSetShader(&self.vs, None);
-            ctx.PSSetShader(&self.ps, None);
-            let srvs = [self.luma.clone(), self.chroma.clone()];
-            ctx.PSSetShaderResources(0, Some(&srvs));
-            let samps = [Some(self.sampler.clone())];
-            ctx.PSSetSamplers(0, Some(&samps));
-            ctx.Draw(3, 0);
-
-            // Unbind SRVs so the NV12 texture can be a copy target next frame.
-            let none_srvs: [Option<ID3D11ShaderResourceView>; 2] = [None, None];
-            ctx.PSSetShaderResources(0, Some(&none_srvs));
+        // 4:2:0 chroma is shared by 2x2 pixels, so NV12 boxes must be even.
+        let (x, y, w, h) = (p.crop.0 & !1, p.crop.1 & !1, p.crop.2 & !1, p.crop.3 & !1);
+        self.ensure(device, w, h)?;
+        let source = D3D11_BOX { left: x, top: y, front: 0, right: x + w, bottom: y + h, back: 1 };
+        ctx.CopySubresourceRegion(self.nv12.as_ref().unwrap(), 0, 0, 0, 0, p.texture, p.slice, Some(&source));
+        if self.color != Some((p.bt601, p.full_range)) {
+            self.color = Some((p.bt601, p.full_range));
+            let data = color_constants(p.bt601, p.full_range);
+            ctx.UpdateSubresource(&self.constants, 0, None, data.as_ptr().cast(), 0, 0);
         }
         Ok(())
     }
 
-    /// Render the current frame at native video resolution (no letterbox) and
-    /// read it back as BGRA bytes. Used for screenshots. None if no frame yet.
-    pub unsafe fn render_offscreen(
+    /// Draw the current picture into `rect` of `rtv`. No-op before the first.
+    pub unsafe fn draw(&self, ctx: &ID3D11DeviceContext, rtv: &ID3D11RenderTargetView, rect: Rect) {
+        if self.nv12.is_none() {
+            return;
+        }
+        ctx.RSSetViewports(Some(&[D3D11_VIEWPORT {
+            TopLeftX: rect.x,
+            TopLeftY: rect.y,
+            Width: rect.w,
+            Height: rect.h,
+            MinDepth: 0.0,
+            MaxDepth: 1.0,
+        }]));
+        ctx.OMSetRenderTargets(Some(&[Some(rtv.clone())]), None);
+        ctx.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+        ctx.VSSetShader(&self.vs, None);
+        ctx.PSSetShader(&self.ps, None);
+        ctx.PSSetConstantBuffers(0, Some(&[Some(self.constants.clone())]));
+        ctx.PSSetShaderResources(0, Some(&[self.luma.clone(), self.chroma.clone()]));
+        ctx.PSSetSamplers(0, Some(&[Some(self.sampler.clone())]));
+        ctx.Draw(3, 0);
+        // Unbind so the texture can be a copy target again, and so Direct2D can
+        // take over the back buffer.
+        ctx.PSSetShaderResources(0, Some(&[None, None]));
+        ctx.OMSetRenderTargets(None, None);
+    }
+
+    /// Render the current picture at its own resolution and read it back as
+    /// RGBA. None before the first picture.
+    pub unsafe fn read_back(
         &self,
         device: &ID3D11Device,
         ctx: &ID3D11DeviceContext,
@@ -247,27 +285,7 @@ impl Video {
         device.CreateRenderTargetView(&rt, None, Some(&mut rtv))?;
         let rtv = rtv.unwrap();
 
-        let vp = D3D11_VIEWPORT {
-            TopLeftX: 0.0,
-            TopLeftY: 0.0,
-            Width: w as f32,
-            Height: h as f32,
-            MinDepth: 0.0,
-            MaxDepth: 1.0,
-        };
-        ctx.RSSetViewports(Some(&[vp]));
-        let rtvs = [Some(rtv)];
-        ctx.OMSetRenderTargets(Some(&rtvs), None);
-        ctx.IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
-        ctx.VSSetShader(&self.vs, None);
-        ctx.PSSetShader(&self.ps, None);
-        let srvs = [self.luma.clone(), self.chroma.clone()];
-        ctx.PSSetShaderResources(0, Some(&srvs));
-        let samps = [Some(self.sampler.clone())];
-        ctx.PSSetSamplers(0, Some(&samps));
-        ctx.Draw(3, 0);
-        let none_srvs: [Option<ID3D11ShaderResourceView>; 2] = [None, None];
-        ctx.PSSetShaderResources(0, Some(&none_srvs));
+        self.draw(ctx, &rtv, Rect { x: 0.0, y: 0.0, w: w as f32, h: h as f32 });
 
         let st_desc = D3D11_TEXTURE2D_DESC {
             Width: w,
@@ -296,6 +314,10 @@ impl Video {
             std::ptr::copy_nonoverlapping(src.add(y * pitch), out.as_mut_ptr().add(y * row), row);
         }
         ctx.Unmap(&stage, 0);
+        for px in out.as_chunks_mut::<4>().0 {
+            px.swap(0, 2); // BGRA -> RGBA
+            px[3] = 255;
+        }
         Ok(Some((w, h, out)))
     }
 }
@@ -309,10 +331,7 @@ unsafe fn make_srv(
         Format: format,
         ViewDimension: D3D_SRV_DIMENSION_TEXTURE2D,
         Anonymous: D3D11_SHADER_RESOURCE_VIEW_DESC_0 {
-            Texture2D: D3D11_TEX2D_SRV {
-                MostDetailedMip: 0,
-                MipLevels: 1,
-            },
+            Texture2D: D3D11_TEX2D_SRV { MostDetailedMip: 0, MipLevels: 1 },
         },
     };
     let mut srv: Option<ID3D11ShaderResourceView> = None;
@@ -320,11 +339,7 @@ unsafe fn make_srv(
     Ok(srv.unwrap())
 }
 
-unsafe fn compile(
-    src: &str,
-    entry: windows::core::PCSTR,
-    target: windows::core::PCSTR,
-) -> Result<ID3DBlob> {
+unsafe fn compile(src: &str, entry: windows::core::PCSTR, target: windows::core::PCSTR) -> Result<ID3DBlob> {
     let mut blob: Option<ID3DBlob> = None;
     let mut errors: Option<ID3DBlob> = None;
     let hr = D3DCompile(
@@ -352,4 +367,36 @@ unsafe fn compile(
 
 unsafe fn blob_bytes(blob: &ID3DBlob) -> &[u8] {
     std::slice::from_raw_parts(blob.GetBufferPointer() as *const u8, blob.GetBufferSize())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The shader's math, for checking the constants.
+    fn rgb(k: [f32; 8], y: f32, u: f32, v: f32) -> [f32; 3] {
+        let yy = (y / 255.0 - k[0]) * k[1];
+        let (u, v) = ((u / 255.0 - 0.5) * k[2], (v / 255.0 - 0.5) * k[2]);
+        [yy + k[4] * v, yy - k[5] * u - k[6] * v, yy + k[7] * u]
+    }
+
+    #[test]
+    fn black_and_white_are_exact_in_every_encoding() {
+        for bt601 in [false, true] {
+            for (full, lo, hi) in [(false, 16.0, 235.0), (true, 0.0, 255.0)] {
+                let k = color_constants(bt601, full);
+                assert!(rgb(k, lo, 127.5, 127.5).iter().all(|c| c.abs() < 1e-4));
+                assert!(rgb(k, hi, 127.5, 127.5).iter().all(|c| (c - 1.0).abs() < 1e-4));
+            }
+        }
+    }
+
+    #[test]
+    fn pure_red_decodes_with_the_matching_matrix() {
+        // Reference YUV for (255, 0, 0), video range.
+        for (bt601, yuv) in [(false, [63.0, 102.0, 240.0]), (true, [81.0, 90.0, 240.0])] {
+            let [r, g, b] = rgb(color_constants(bt601, false), yuv[0], yuv[1], yuv[2]);
+            assert!((r - 1.0).abs() < 0.02 && g.abs() < 0.02 && b.abs() < 0.02, "{r} {g} {b}");
+        }
+    }
 }

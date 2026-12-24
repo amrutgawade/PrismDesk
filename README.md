@@ -4,10 +4,7 @@
 
 # PrismDesk
 
-**Low-latency Android screen mirroring &amp; control for Windows.**
-
-Your Android, mirrored to Windows — sharp, smooth, and instant. Hardware-decoded on your
-GPU and presented flip-model, so what you see is as close to real-time as Windows gets.
+**See and control your Android phone from Windows, over USB or Wi-Fi.**
 
 [**Website**](https://amrutgawade.github.io/PrismDesk/) ·
 [**Download**](https://github.com/amrutgawade/PrismDesk/releases/latest) ·
@@ -15,78 +12,89 @@ GPU and presented flip-model, so what you see is as close to real-time as Window
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D6?logo=windows&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-8b5cf6)
-![Version](https://img.shields.io/badge/version-0.1.0-34e0d4)
+![Version](https://img.shields.io/badge/version-0.2.0-34e0d4)
 
 </div>
 
 ---
 
+![The PrismDesk dashboard, mirroring a phone](docs/dashboard.png)
+
 ## Features
 
-- **Instant USB mirror** — plug in, click **Start Mirror**, and your screen is live in a dedicated window. No accounts, no cloud.
-- **Built for low latency** — present-on-arrival, drop-to-latest, and a frame-latency-1 swapchain so lag can never accumulate.
-- **Full control** — mouse taps &amp; swipes, wheel scroll, right-click Back, and real keyboard input straight into the phone.
-- **Device audio** — hear your phone through your PC, in sync, with a one-key mute.
-- **Record &amp; snapshot** — MP4 recording with audio (Ctrl+R) and full-resolution PNG screenshots (Ctrl+S), or trigger both from the dashboard.
-- **Two-way clipboard** — copy on the phone, paste on the PC, and back again.
-- **Multiple devices** — mirror several phones at once, each in its own window with independent controls.
-- **Auto-reconnect** — unplug, sleep, or wander off; the window stays put and resumes the moment it's back.
-- **Quality presets** — Balanced, Crisp, or Low-latency, tuned per device and remembered across launches.
-- **OBS-ready** — a real window OBS/Game Capture can grab. Premium dark &amp; light UI.
+- **USB or Wi-Fi.** Plug in and click **Start mirroring**. To go wireless, press one button while the phone is plugged in, or scan a QR code and never plug in at all.
+- **Low latency.** Frames are decoded on the GPU and shown as they arrive; late frames are dropped, never queued.
+- **Full control.** Tap, swipe, scroll, pinch and type. Back, Home, volume, rotate and more sit on a toolbar beside the picture.
+- **Sound.** Hear the phone through your PC, with a buffer that adapts to the connection and follows you when you switch headphones.
+- **Recording that survives.** MP4 with sound, split cleanly when the phone rotates. If the app is killed mid-recording, everything up to about the last second still plays.
+- **Screenshots** at full resolution, to a file or straight to the clipboard.
+- **Captures.** Browse, open, copy and tidy up everything you've saved.
+- **Shared clipboard**, and **drag and drop**: drop an `.apk` to install it, or any other file to copy it to the phone.
+- **Several phones at once**, each with its own window and remembered settings.
+- **Picks up where it left off** when a cable comes loose or the phone sleeps.
+- **Light and dark themes**, keyboard focus and screen-reader names throughout.
 
 ## Requirements
 
 | | |
 |---|---|
 | **OS** | Windows 10 or 11, 64-bit |
-| **GPU** | A GPU with dedicated video memory. NVIDIA is preferred and auto-selected (tested on **GTX 1650**); other discrete GPUs with hardware H.264 decode may work but are untested. |
-| **Codecs** | H.264 decode is built into Windows. The **Crisp** preset uses H.265/HEVC — install *HEVC Video Extensions* from the Microsoft Store to use it, otherwise it falls back to H.264 automatically. |
-| **Phone** | Android with **USB debugging** enabled, plus a USB cable. `adb` is bundled — nothing else to install. |
-| **Runtimes** | None. The build is self-contained (no .NET or Visual C++ redistributables). |
+| **GPU** | One that decodes H.264 in hardware, which is nearly all of them. If you have several, an NVIDIA card is preferred. Developed on a **GTX 1650**; AMD and Intel are untested. |
+| **Phone** | Android with **USB debugging** on. Sound needs Android 11, and so does pairing over Wi-Fi without a cable. |
+| **HEVC** | Optional. The **Crisp** preset uses it if *HEVC Video Extensions* from the Microsoft Store is installed, and H.264 if not. |
+
+`adb` is bundled, and there are no runtimes to install.
 
 ## Download &amp; install
 
-Grab the latest build from [**Releases**](https://github.com/amrutgawade/PrismDesk/releases/latest):
+From [**Releases**](https://github.com/amrutgawade/PrismDesk/releases/latest):
 
-- **`PrismDesk-x.y.z-setup.exe`** — installer (per-user, no admin). Adds Start Menu + Desktop shortcuts and an uninstaller.
-- **`PrismDesk-x.y.z-portable-win64.zip`** — portable. Unzip anywhere and run `PrismDesk.exe`.
+- **`PrismDesk-x.y.z-setup.exe`** installs for your user only, without admin rights.
+- **`PrismDesk-x.y.z-portable-win64.zip`** runs from any folder.
 
-> The build is currently **unsigned**, so on first launch Windows SmartScreen may say *"Unknown publisher."*
+> The build isn't code-signed, so Windows SmartScreen may say *"Unknown publisher"* the first time.
 > Click **More info → Run anyway**.
 
-Then: enable **USB debugging** on your phone (Settings → Developer options), connect it over USB,
-accept the RSA prompt, and click **Start Mirror**.
+On the phone, turn on **USB debugging** (Settings → Developer options), connect it, and tap **Allow**.
 
 ## Controls
 
-**In the mirror window**
-
 | Input | Action |
 |---|---|
-| Left click / drag | Tap &amp; swipe |
-| Mouse wheel | Scroll |
+| Click, drag, wheel | Tap, swipe, scroll |
+| `Ctrl` + drag | Pinch to zoom |
 | Right click | Back |
-| Type | Send text to the focused field |
-| `F11` | Toggle borderless fullscreen |
-| `Ctrl` + `M` | Mute / unmute device audio |
-| `Ctrl` + `S` | Save a screenshot (PNG) |
-| `Ctrl` + `R` | Start / stop recording (MP4) |
-| `Ctrl` + `V` | Paste PC clipboard to the device |
+| Middle click, `Ctrl` + `H` | Home |
+| Type, `Ctrl` + `V` | Enter or paste text |
+| `Ctrl` + `S`, `Ctrl` + `Shift` + `S` | Save or copy a screenshot |
+| `Ctrl` + `R` | Start or stop recording |
+| `Ctrl` + `N` | Open notifications |
+| `Ctrl` + `L` | Rotate |
+| `Ctrl` + `O`, `Ctrl` + `P` | Phone screen off or on, power button |
+| `Ctrl` + `↑` `↓` | Volume |
+| `Ctrl` + `M` | Mute |
+| `F11` | Full screen |
+| `Ctrl` + `T`, `Ctrl` + `B`, `Ctrl` + `I` | Keep on top, toolbar, stream statistics |
 
-Snapshots, recording and mute are also available as buttons on each device in the dashboard.
-Screenshots are saved to `Pictures\PrismDesk`, recordings to `Videos\PrismDesk`.
+Screenshots go to `Pictures\PrismDesk` and recordings to `Videos\PrismDesk`; change both in Settings.
 
-## Under the hood
+## How it works
 
-No FFmpeg, no jitter buffer, no browser in the middle — a tight native pipeline from the
-phone's encoder to your monitor:
+The phone runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server, which streams H.264 or HEVC through an
+`adb` tunnel. PrismDesk decodes it with Media Foundation into textures that stay in video memory, and presents
+them on a D3D11 flip-model swapchain with a frame latency of one. There is no FFmpeg, no browser and no video
+buffer. Each mirror is its own process, so one that fails can't take down the others or the dashboard.
 
-- **Hardware decode** — H.264/H.265 is decoded on the GPU via Media Foundation (NVDEC) straight to NV12 textures that never leave VRAM, then a BT.709 shader.
-- **Zero-lag presentation** — a D3D11 flip-model waitable swapchain with maximum frame latency of 1, pinned to the discrete GPU and VRR-aware.
-- **Direct USB transport** — a scrcpy-compatible reverse tunnel streams frames over USB with no jitter buffer.
+| Crate | Does |
+|---|---|
+| `pd-engine` | The app: dashboard, `adb`, phone connection, control, recording |
+| `pd-render` | The mirror window: D3D11 video, Direct2D toolbar and messages, input |
+| `pd-decode` | Hardware H.264 and HEVC decoding |
+| `pd-audio` | Playback with an adaptive jitter buffer |
+| `pd-media` | Crash-safe MP4 writing and bitstream parsing |
+| `sim-adb` (in `tools`) | A stand-in for `adb` and a phone, for working without hardware |
 
-Built in Rust with [`windows-rs`](https://github.com/microsoft/windows-rs) and
-[`egui`](https://github.com/emilk/egui).
+If something goes wrong, **Settings → Open logs** shows what happened.
 
 ## Building from source
 
@@ -100,7 +108,20 @@ $env:Path = "$PWD\tools\gnu-shim;$env:Path"
 cargo build -p pd-engine --release
 ```
 
-Package the distributables (portable + installer):
+With no phone to hand, run it against a simulated one:
+
+```powershell
+powershell -File tools\sim.ps1
+```
+
+Check your changes the way CI does:
+
+```powershell
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+```
+
+Package it (needs Google's platform-tools in `C:\platform-tools`; both write to `dist\`):
 
 ```powershell
 powershell -File packaging\make-portable.ps1     # portable folder + zip
@@ -119,7 +140,9 @@ It bundles or builds on these excellent projects:
 | Android platform-tools / `adb` (Google) | Android SDK terms |
 | [Geist &amp; Geist Mono](https://github.com/vercel/geist-font) fonts (Vercel) | OFL-1.1 |
 | [Lucide](https://github.com/lucide-icons/lucide) icons | ISC |
-| [egui / eframe](https://github.com/emilk/egui), [windows-rs](https://github.com/microsoft/windows-rs) | MIT / Apache-2.0 |
+| [egui / eframe](https://github.com/emilk/egui), [windows-rs](https://github.com/microsoft/windows-rs), [cpal](https://github.com/RustAudio/cpal) | MIT / Apache-2.0 |
+
+Every crate and license text is listed in the `THIRD-PARTY.txt` that ships with the app.
 
 Not affiliated with Google or Genymobile.
 

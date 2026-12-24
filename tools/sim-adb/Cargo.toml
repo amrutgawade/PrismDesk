@@ -1,0 +1,10 @@
+[package]
+name = "sim-adb"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "A stand-in for adb + an Android phone, so PrismDesk can be run and tested with no device attached."
+
+[dependencies]

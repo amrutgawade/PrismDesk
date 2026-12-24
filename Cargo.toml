@@ -3,10 +3,12 @@ resolver = "2"
 members = [
     "spikes/mf-smoke",
     "spikes/scrcpy-dump",
+    "crates/pd-media",
     "crates/pd-render",
     "crates/pd-decode",
     "crates/pd-audio",
     "crates/pd-engine",
+    "tools/sim-adb",
 ]
 
 # Shared dependency versions for the whole workspace.
@@ -15,6 +17,7 @@ windows = "0.58"
 windows-core = "0.58"
 
 [workspace.package]
+version = "0.2.0"
 edition = "2021"
 rust-version = "1.98"
 license = "MIT"
@@ -25,3 +28,10 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 panic = "abort"
+
+# These run per audio sample / per bitstream byte; unoptimized they are slow
+# enough to distort debug runs and drag out the tests.
+[profile.dev.package.pd-audio]
+opt-level = 2
+[profile.dev.package.pd-media]
+opt-level = 2

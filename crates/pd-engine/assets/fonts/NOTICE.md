@@ -10,5 +10,5 @@ These font files are embedded into the PrismDesk binary (via `include_bytes!`).
   Licensed under the ISC License.
   Source: https://github.com/lucide-icons/lucide (npm `lucide-static`)
 
-Full license texts ship with the upstream projects; the installer bundle should
-include the OFL-1.1 and ISC texts alongside the application.
+The full texts are in `OFL.txt` and `LUCIDE-LICENSE.txt`, and
+`packaging/make-portable.ps1` copies them into the shipped `THIRD-PARTY.txt`.

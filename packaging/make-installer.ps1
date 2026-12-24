@@ -7,6 +7,9 @@ $root = Split-Path -Parent $PSScriptRoot
 & powershell -ExecutionPolicy Bypass -File "$PSScriptRoot\make-portable.ps1"
 if ($LASTEXITCODE -ne 0) { throw "make-portable failed" }
 
+$ver = (Select-String -Path "$root\Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
+        Select-Object -First 1).Matches.Groups[1].Value
+
 # 2) Locate makensis (installed via: winget install NSIS.NSIS).
 $makensis = @("C:\Program Files (x86)\NSIS\makensis.exe", "C:\Program Files\NSIS\makensis.exe") |
             Where-Object { Test-Path $_ } | Select-Object -First 1
@@ -16,13 +19,13 @@ if (-not $makensis) { throw "makensis.exe not found - install NSIS (winget insta
 Write-Host "==> Building installer with NSIS..."
 Push-Location $PSScriptRoot
 try {
-  & $makensis "installer.nsi"
+  & $makensis "/DAPPVER=$ver" "installer.nsi"
   if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
 } finally {
   Pop-Location
 }
 
-$setup = Join-Path $root "dist\PrismDesk-0.1.0-setup.exe"
+$setup = Join-Path $root "dist\PrismDesk-$ver-setup.exe"
 if (Test-Path $setup) {
   Write-Host ("`nInstaller ready: {0}  ({1:N0} bytes)" -f $setup, (Get-Item $setup).Length)
 } else {

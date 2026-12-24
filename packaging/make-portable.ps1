@@ -9,8 +9,8 @@ Write-Host "==> Building release binary..."
 cargo build -p pd-engine --bin pd-engine --release
 if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
 
-# Version from the crate manifest.
-$ver = (Select-String -Path "crates\pd-engine\Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
+# One version for everything: [workspace.package] in Cargo.toml.
+$ver = (Select-String -Path "Cargo.toml" -Pattern '^version\s*=\s*"([^"]+)"' |
         Select-Object -First 1).Matches.Groups[1].Value
 
 # Embed the app icon + version metadata into the exe (Explorer file icon).
@@ -30,76 +30,64 @@ Write-Host "==> Embedding icon + version metadata..."
   --set-version-string "LegalCopyright" "(c) 2026 Amrut Gawade" `
   --set-file-version "$ver.0" --set-product-version "$ver.0"
 
-$dist = Join-Path $root "dist"
-$app  = Join-Path $dist "PrismDesk"
-if (Test-Path $dist) { Remove-Item -Recurse -Force $dist }
-New-Item -ItemType Directory -Force -Path (Join-Path $app "platform-tools") | Out-Null
+if ($LASTEXITCODE -ne 0) { throw "rcedit failed" }
+
+# Assemble under target\ (ours to wipe); finished packages go to dist\, where
+# earlier releases are left alone.
+$dist  = Join-Path $root "dist"
+$stage = Join-Path $root "target\package"
+$app   = Join-Path $stage "PrismDesk"
+if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
+New-Item -ItemType Directory -Force -Path $dist, (Join-Path $app "platform-tools") | Out-Null
 
 Write-Host "==> Assembling $app ..."
 Copy-Item "$root\target\release\pd-engine.exe" (Join-Path $app "PrismDesk.exe")
 Copy-Item "$root\assets\server\scrcpy-server-v3.3.1.jar" $app
 Copy-Item "$root\crates\pd-engine\assets\icon\prismdesk.ico" $app
+Copy-Item "$root\LICENSE" (Join-Path $app "LICENSE.txt")
 
-# Bundle adb so the app is zero-setup (found via exe\platform-tools\adb.exe).
+# Bundle adb so there is nothing else to install.
 $pt = "C:\platform-tools"
-if (Test-Path (Join-Path $pt "adb.exe")) {
-  foreach ($f in "adb.exe","AdbWinApi.dll","AdbWinUsbApi.dll") {
-    $src = Join-Path $pt $f
-    if (Test-Path $src) { Copy-Item $src (Join-Path $app "platform-tools") }
+foreach ($f in "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "NOTICE.txt") {
+  $src = Join-Path $pt $f
+  if (-not (Test-Path $src)) {
+    throw "$src not found. Unzip Google's platform-tools to $pt (https://developer.android.com/tools/releases/platform-tools)."
   }
-} else {
-  Write-Host "   WARNING: $pt\adb.exe not found - adb NOT bundled (users must have adb on PATH)."
+  Copy-Item $src (Join-Path $app "platform-tools")
 }
 
-$readme = @"
+@"
 PrismDesk $ver
-Low-latency Android screen mirroring & control for Windows.
+See and control your Android phone from Windows.
 
-HOW TO RUN
-  Double-click PrismDesk.exe. Connect your Android phone via USB with USB
-  debugging enabled, then click "Start Mirror".
-
-REQUIREMENTS
-  - Windows 10/11 (64-bit)
-  - An NVIDIA GPU (GTX 1650 or newer recommended) for hardware decode
-  - adb is bundled in platform-tools\ - nothing else to install
+START
+  1. On the phone, turn on USB debugging (Settings > Developer options).
+  2. Connect the phone by USB and tap Allow.
+  3. Open PrismDesk.exe and click Start mirroring.
+  To go wireless, click Connect over Wi-Fi.
 
 IN THE MIRROR WINDOW
-  Click / drag = tap & swipe    Wheel = scroll    Right-click = Back
-  Type to send text.  F11 fullscreen.  Ctrl+M mute, Ctrl+S screenshot,
-  Ctrl+R record, Ctrl+V paste.
+  Click taps, drag swipes, the wheel scrolls, right-click goes back.
+  Type to send text. Drop an .apk to install it, or any file to copy it over.
+  F11 full screen, Ctrl+S screenshot, Ctrl+R record, Ctrl+M mute.
+  The Help page lists every shortcut.
 
-Screenshots -> Pictures\PrismDesk,  Recordings -> Videos\PrismDesk.
+NEEDS
+  64-bit Windows 10 or 11, and a GPU that decodes H.264 video.
 
-Designed & built by Amrut Gawade - https://amrut.is-a.dev
-Bundles scrcpy (Apache-2.0), Geist font (OFL-1.1), Lucide icons (ISC),
-and Android platform-tools/adb. Not affiliated with Google or Genymobile.
-"@
-$readme | Set-Content -Encoding UTF8 (Join-Path $app "README.txt")
+Made by Amrut Gawade, https://amrut.is-a.dev
+MIT licensed. Third-party licenses are in THIRD-PARTY.txt.
+Not affiliated with Google or Genymobile.
+"@ | Set-Content -Encoding UTF8 (Join-Path $app "README.txt")
 
-$thirdparty = @"
-PrismDesk bundles the following third-party components:
-
-  scrcpy server (Genymobile)      Apache-2.0
-  Android platform-tools / adb    Android SDK terms (Google)
-  Geist & Geist Mono fonts        SIL Open Font License 1.1
-  Lucide icons                    ISC License
-  egui / eframe, windows-rs       MIT / Apache-2.0
-  cpal, mp4-rust, clipboard-win   MIT / Apache-2.0
-
-Full license texts are available from each project's repository.
-PrismDesk is not affiliated with Google or Genymobile.
-"@
-$thirdparty | Set-Content -Encoding UTF8 (Join-Path $app "THIRD-PARTY.txt")
+& "$PSScriptRoot\third-party.ps1" -Out (Join-Path $app "THIRD-PARTY.txt")
 
 $zip = Join-Path $dist "PrismDesk-$ver-portable-win64.zip"
 Write-Host "==> Zipping -> $zip"
 Compress-Archive -Path $app -DestinationPath $zip -Force
 
-Write-Host ""
-Write-Host "Portable package ready:"
-Get-ChildItem -Recurse $app | ForEach-Object {
-  "   " + $_.FullName.Substring($app.Length + 1) + "  (" + $_.Length + " bytes)"
+Write-Host "`nPortable package ready:"
+Get-ChildItem -Recurse -File $app | ForEach-Object {
+  "   {0}  ({1:N0} bytes)" -f $_.FullName.Substring($app.Length + 1), $_.Length
 }
-Write-Host ""
 Write-Host ("ZIP: {0}  ({1:N0} bytes)" -f $zip, (Get-Item $zip).Length)

@@ -1,0 +1,10 @@
+[package]
+name = "pd-media"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+description = "Pure-Rust, dependency-free bitstream parsing and crash-safe MP4 muxing."
+
+[dependencies]

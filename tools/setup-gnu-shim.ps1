@@ -5,7 +5,7 @@
 # It gathers dlltool.exe + as.exe from the installed toolchains and generates
 # libshlwapi.a. After running, put this dir FIRST on PATH before building:
 #   $env:Path = "$PSScriptRoot\gnu-shim;$env:Path"
-# (.cargo/config.toml already adds it to the linker -L search path.)
+# (crates/pd-engine/build.rs adds it to the linker search path.)
 
 $ErrorActionPreference = "Stop"
 $shim = Join-Path $PSScriptRoot "gnu-shim"
