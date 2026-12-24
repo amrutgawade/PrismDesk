@@ -3,308 +3,323 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PrismDesk: your Android phone on Windows</title>
-<meta name="description" content="See and control your Android phone from Windows, over USB or Wi-Fi. Free and open source.">
-<meta property="og:title" content="PrismDesk">
-<meta property="og:description" content="See and control your Android phone from Windows, over USB or Wi-Fi.">
+<title>PrismDesk: mirror and control Android from Windows</title>
+<meta name="description" content="A free Windows app that shows your Android phone in a window and lets you control it with your mouse and keyboard, over USB or Wi-Fi.">
+<link rel="canonical" href="https://amrutgawade.github.io/PrismDesk/">
+<meta name="theme-color" content="#0e1014">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://amrutgawade.github.io/PrismDesk/dashboard.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&display=swap">
-<style>
-  :root{
-    --bg:#0a0b0e; --bg2:#0c0e12; --surface:#14161b; --surface2:#1b1e25;
-    --border:rgba(255,255,255,.08); --border2:rgba(255,255,255,.14);
-    --text:#eaecf1; --text2:#aab0bd; --dim:#7f8593;
-    --accent:#8b5cf6; --accent-weak:rgba(139,92,246,.14);
-    --cyan:#34e0d4; --live:#ef4444; --ok:#22c55e;
-    --maxw:1080px;
-    --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
-    --mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,monospace;
-  }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{
-    margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
-    font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased;
-    background-image:
-      radial-gradient(60% 40% at 78% -5%, rgba(139,92,246,.14), transparent 70%),
-      radial-gradient(50% 35% at 8% 4%, rgba(52,224,212,.09), transparent 70%);
-  }
-  a{color:inherit;text-decoration:none}
-  .mono{font-family:var(--mono)}
-  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 24px}
-  h1,h2,h3{margin:0;letter-spacing:-.02em;text-wrap:balance;font-weight:700}
-  section{padding:96px 0}
-  .eyebrow{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--cyan)}
-
-  /* nav */
-  nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(12px);
-    background:rgba(10,11,14,.72);border-bottom:1px solid var(--border)}
-  .nav-in{max-width:var(--maxw);margin:0 auto;padding:14px 24px;display:flex;align-items:center;gap:18px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;letter-spacing:-.01em}
-  .diamond{width:16px;height:16px;transform:rotate(45deg);border-radius:3px;
-    background:linear-gradient(135deg,var(--cyan),var(--accent));box-shadow:0 0 16px -2px var(--accent)}
-  .nav-links{margin-left:auto;display:flex;align-items:center;gap:8px}
-  .nav-links a{color:var(--text2);font-size:14px;font-weight:500;padding:8px 12px;border-radius:8px}
-  .nav-links a.btn-primary{color:#fff}
-  .nav-links a:hover{color:var(--text)}
-  .btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:14px;
-    padding:10px 16px;border-radius:10px;border:1px solid transparent;cursor:pointer;transition:.16s}
-  .btn svg{width:16px;height:16px}
-  .btn-primary{background:var(--accent);color:#fff;box-shadow:0 8px 24px -10px var(--accent)}
-  .btn-primary:hover{filter:brightness(1.08);transform:translateY(-1px)}
-  .btn-ghost{border-color:var(--border2);color:var(--text)}
-  .btn-ghost:hover{background:var(--surface2)}
-
-  /* hero */
-  header{padding:72px 0 40px;text-align:center}
-  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:26px}
-  .pill{display:inline-flex;align-items:center;gap:7px;font-size:12.5px;font-weight:500;color:var(--text2);
-    background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:5px 12px}
-  .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
-  h1.hero{font-size:clamp(38px,6.4vw,68px);font-weight:800;line-height:1.02;letter-spacing:-.035em;max-width:16ch;margin:0 auto}
-  .grad{background:linear-gradient(100deg,var(--cyan),var(--accent));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .sub{color:var(--text2);font-size:clamp(16px,2vw,20px);max-width:56ch;margin:22px auto 32px;line-height:1.55}
-  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
-  .cta .btn{padding:13px 22px;font-size:15px}
-  .under-cta{margin-top:16px;font-size:13px;color:var(--dim)}
-  .under-cta .mono{color:var(--text2)}
-
-  /* prism */
-  .prism-stage{margin:52px auto 0;max-width:760px}
-  .prism-stage svg{width:100%;height:auto;display:block}
-
-  /* product preview window */
-  .shot{display:block;width:100%;max-width:900px;height:auto;margin:56px auto 0;border-radius:12px;
-    outline:1px solid rgba(255,255,255,.1);outline-offset:-1px;box-shadow:0 40px 80px -40px rgba(0,0,0,.9)}
-
-  /* features */
-  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .feat{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;transition:.18s}
-  .feat:hover{border-color:var(--border2);transform:translateY(-2px);box-shadow:0 20px 40px -28px #000}
-  .feat .ic{width:38px;height:38px;border-radius:10px;background:var(--accent-weak);color:var(--accent);
-    display:grid;place-items:center;margin-bottom:14px}
-  .feat .ic svg{width:19px;height:19px}
-  .feat h3{font-size:16px;font-weight:600}
-  .feat p{margin:6px 0 0;color:var(--text2);font-size:14px;line-height:1.5}
-  .sec-head{max-width:60ch;margin-bottom:36px}
-  .sec-head h2{font-size:clamp(28px,4vw,40px);line-height:1.15;margin-top:12px;letter-spacing:-.03em}
-  .sec-head p{color:var(--text2);font-size:17px;margin:14px 0 0}
-
-  /* under the hood */
-  .tech{background:linear-gradient(180deg,var(--bg2),var(--bg));border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
-  .pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
-  .pillar{border-left:2px solid;border-image:linear-gradient(180deg,var(--cyan),var(--accent)) 1;padding:4px 0 4px 18px}
-  .pillar h3{font-size:17px;font-weight:600}
-  .pillar p{color:var(--text2);font-size:14.5px;margin:8px 0 0}
-  .pillar .k{font-family:var(--mono);font-size:12px;color:var(--cyan);letter-spacing:.02em}
-
-  /* download */
-  .dl{background:
-      radial-gradient(70% 120% at 50% 0%, rgba(139,92,246,.16), transparent 70%),var(--surface);
-    border:1px solid var(--border);border-radius:20px;padding:44px;text-align:center;margin-top:8px}
-  .dl h2{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.03em}
-  .dl p{color:var(--text2);margin:14px auto 26px;max-width:52ch}
-  .req{display:flex;gap:10px 22px;justify-content:center;flex-wrap:wrap;margin-top:26px;
-    font-size:13.5px;color:var(--dim)}
-  .req b{color:var(--text2);font-weight:600}
-  .note{margin-top:20px;font-size:12.5px;color:var(--dim);max-width:60ch;margin-left:auto;margin-right:auto}
-
-  /* footer */
-  footer{border-top:1px solid var(--border);padding:52px 0 40px;color:var(--dim);font-size:14px}
-  .foot-top{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;justify-content:space-between}
-  .foot-links{display:flex;gap:10px;flex-wrap:wrap}
-  .foot-links a{display:inline-flex;align-items:center;gap:8px;color:var(--text2);
-    border:1px solid var(--border);border-radius:10px;padding:9px 13px;font-size:13.5px;font-weight:500;transition:.16s}
-  .foot-links a:hover{color:var(--text);border-color:var(--border2);background:var(--surface)}
-  .foot-links svg{width:15px;height:15px}
-  .coffee:hover{border-color:rgba(255,221,0,.5)!important}
-  .foot-bottom{margin-top:30px;padding-top:22px;border-top:1px solid var(--border);
-    display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;font-size:12.5px;line-height:1.6}
-  .foot-bottom a{color:var(--text2)} .foot-bottom a:hover{color:var(--text)}
-
-  @media(max-width:820px){
-    .grid,.pillars{grid-template-columns:1fr 1fr}
-    section{padding:72px 0}
-  }
-  @media(max-width:560px){
-    .grid,.pillars{grid-template-columns:1fr}
-    .nav-links a:not(.btn){display:none}
-    .dl{padding:30px 20px}
-  }
-  @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto}}
-</style>
+<meta property="og:site_name" content="PrismDesk">
+<meta property="og:title" content="Your Android phone, in a window on your PC">
+<meta property="og:description" content="A free Windows app that mirrors your Android phone and lets you control it, over USB or Wi-Fi.">
+<meta property="og:url" content="https://amrutgawade.github.io/PrismDesk/">
+<meta property="og:image" content="https://amrutgawade.github.io/PrismDesk/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="An Android phone beside a Windows window showing the same screen.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/Geist-SemiBold.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script src="site.js" defer></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 
-<nav>
-  <div class="nav-in">
-    <a class="brand" href="#top"><span class="diamond"></span>PrismDesk</a>
-    <div class="nav-links">
-      <a href="#features">Features</a>
-      <a href="#tech">How it works</a>
-      <a href="https://github.com/amrutgawade/PrismDesk" target="_blank" rel="noopener">GitHub</a>
-      <a class="btn btn-primary" href="#download">Download</a>
-    </div>
-  </div>
-</nav>
+<!-- Lucide icons (ISC licence), used through <use href="#i-…"> -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <linearGradient id="prism" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34e0d4"/><stop offset="1" stop-color="#7c5cf6"/></linearGradient>
+  </defs>
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M12 2 22 12 12 22 2 12Z" fill="url(#prism)"/></symbol>
+  <symbol id="i-github" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.63.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 2v13M16 6l-4-4-4 4M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-usb" viewBox="0 0 24 24"><circle cx="10" cy="7" r="1"/><circle cx="4" cy="20" r="1"/><path d="M4.7 19.3 19 5M21 3l-3 1 2 2ZM9.26 7.68 5 12l2 5M10 14l5 2 3.5-3.5M18 12l1-1 1 1-1 1Z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .7-1.53l7-6a2 2 0 0 1 2.6 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-recents" viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><path d="M7 15v0a2 2 0 0 0 2 2h0M15 7h0a2 2 0 0 1 2 2v0"/><rect x="13" y="13" width="8" height="8" rx="2"/></symbol>
+  <symbol id="i-vol2" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5ZM16 9a5 5 0 0 1 0 6M19.4 18.4a9 9 0 0 0 0-12.8"/></symbol>
+  <symbol id="i-vol1" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5ZM16 9a5 5 0 0 1 0 6"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 24 24"><path d="M11 4.7a.7.7 0 0 0-1.2-.5L6.4 7.6A1.4 1.4 0 0 1 5.4 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.4a1.4 1.4 0 0 1 1 .4l3.4 3.4a.7.7 0 0 0 1.2-.5ZM22 9l-6 6M16 9l6 6"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v1M12 20v1M3 12h1M20 12h1M18.4 5.6l-.7.7M6.3 17.7l-.7.7M5.6 5.6l.7.7M17.7 17.7l.7.7"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3Z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-record" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></symbol>
+  <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/></symbol>
+  <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+  <symbol id="i-calc" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 11h.01M12 11h.01M16 11h.01M8 15h.01M12 15h.01M16 15v3M8 18.5h.01M12 18.5h.01"/></symbol>
+  <symbol id="i-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z M22 2 11 13"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8Z" fill="currentColor"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 20 9 12l10-8ZM5 19V5" fill="currentColor"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 4 10 8-10 8ZM19 5v14" fill="currentColor"/></symbol>
+</svg>
 
-<header id="top">
-  <div class="wrap">
-    <div class="badges">
-      <span class="pill"><span class="dot"></span>Free &amp; open source</span>
-      <span class="pill">Windows 10 / 11</span>
-      <span class="pill mono">v0.2.0</span>
-    </div>
-    <h1 class="hero">Your Android, mirrored to Windows — <span class="grad">sharp, smooth, instant.</span></h1>
-    <p class="sub">See and control your phone from Windows, over USB or Wi-Fi. Decoded on your GPU and shown the moment it arrives.</p>
-    <div class="cta">
-      <a class="btn btn-primary" href="#download">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-        Download for Windows
-      </a>
-      <a class="btn btn-ghost" href="https://github.com/amrutgawade/PrismDesk" target="_blank" rel="noopener">
-        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.63.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"/></svg>
-        View on GitHub
-      </a>
-    </div>
-    <p class="under-cta">Plug in, click <span class="mono">Start mirroring</span>, done. adb is bundled; there is nothing else to install.</p>
-
-    <!-- prism refraction: a white beam split into the cyan→violet spectrum -->
-    <div class="prism-stage" aria-hidden="true">
-      <svg viewBox="0 0 760 300" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <linearGradient id="beam" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
-            <stop offset="1" stop-color="#ffffff" stop-opacity=".9"/>
-          </linearGradient>
-          <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stop-color="#34e0d4" stop-opacity=".25"/>
-            <stop offset="1" stop-color="#8b5cf6" stop-opacity=".25"/>
-          </linearGradient>
-          <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
-        </defs>
-        <!-- incoming beam -->
-        <rect x="40" y="148" width="300" height="3" fill="url(#beam)"/>
-        <!-- spectrum fan out of the prism apex -->
-        <g filter="url(#soft)" opacity=".95">
-          <polygon points="382,150 748,86 748,92 382,150" fill="#34e0d4"/>
-          <polygon points="382,150 748,104 748,110 382,150" fill="#22d3ee"/>
-          <polygon points="382,150 748,122 748,128 382,150" fill="#60a5fa"/>
-          <polygon points="382,150 748,140 748,146 382,150" fill="#818cf8"/>
-          <polygon points="382,150 748,158 748,164 382,150" fill="#a78bfa"/>
-          <polygon points="382,150 748,176 748,182 382,150" fill="#8b5cf6"/>
-          <polygon points="382,150 748,194 748,200 382,150" fill="#7c3aed"/>
-        </g>
-        <!-- glass prism -->
-        <polygon points="360,205 384,96 452,196" fill="url(#glass)" stroke="rgba(255,255,255,.5)" stroke-width="1.5" stroke-linejoin="round"/>
-      </svg>
-    </div>
-
-    <img class="shot" src="dashboard.png" width="1292" height="721" alt="The PrismDesk dashboard: a Pixel 9 Pro is being mirrored, with buttons to take a screenshot, record, mute, rotate and turn the phone's screen off.">
+<header class="nav">
+  <div class="wrap nav-in">
+    <a class="brand" href="#main"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>PrismDesk</a>
+    <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <nav id="menu" aria-label="Main">
+      <a href="#connect">Connect</a>
+      <a href="#dashboard">Dashboard</a>
+      <a href="#recording">Recording</a>
+      <a href="#questions">Questions</a>
+      <a href="https://github.com/amrutgawade/PrismDesk">GitHub</a>
+    </nav>
+    <a class="btn btn-primary btn-sm" href="#download">Download</a>
   </div>
 </header>
 
-<section id="features">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">Everything you need</span>
-      <h2>Everything you do on the phone, from your PC.</h2>
-      <p>One clean window per phone, with its own settings. OBS can capture it too.</p>
+<main id="main" tabindex="-1">
+
+<section class="hero" aria-labelledby="h-hero">
+  <div class="wrap hero-in">
+    <div class="hero-text">
+      <h1 id="h-hero">Your Android phone, in a window on your PC</h1>
+      <p class="lead">PrismDesk is a free Windows app that mirrors your phone and lets you control it with your mouse and keyboard, over USB or Wi-Fi.</p>
+      <div class="actions">
+        <a class="btn btn-primary" data-get="setup" href="https://github.com/amrutgawade/PrismDesk/releases/latest"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg><span>Download for Windows</span></a>
+        <a class="btn btn-ghost" href="https://github.com/amrutgawade/PrismDesk"><svg class="ic" aria-hidden="true"><use href="#i-github"/></svg><span>See the source</span></a>
+      </div>
+      <p class="fine"><span data-release>Windows 10 or 11, 64-bit.</span> Nothing to install on the phone.</p>
     </div>
-    <div class="grid">
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></svg></div><h3>USB or Wi-Fi</h3><p>Plug in and click once. Or scan a QR code and skip the cable altogether.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></div><h3>Low latency</h3><p>Frames are shown as they arrive. Late ones are dropped, never queued, so lag can't build up.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/></svg></div><h3>Full control</h3><p>Tap, swipe, scroll, pinch and type. Back, Home, volume and rotate sit beside the picture.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg></div><h3>Sound</h3><p>Hear the phone through your PC. It follows you when you switch headphones.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="m10 10 5 3-5 3v-6z"/></svg></div><h3>Recording that survives</h3><p>MP4 with sound, split cleanly when the phone rotates, and still playable if the app is cut off mid-recording.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="8" height="14" x="8" y="6" rx="1.5"/><path d="M16 6V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M8 20v0a2 2 0 0 0 2 2h4a2 2 0 0 0 2-2"/></svg></div><h3>Clipboard and files</h3><p>Copy on one, paste on the other. Drop an app to install it, or a file to copy it over.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="7" height="18" x="3" y="3" rx="1.5"/><rect width="7" height="18" x="14" y="3" rx="1.5"/></svg></div><h3>Several phones</h3><p>Mirror more than one at once, each in its own window with its own settings.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg></div><h3>Picks up again</h3><p>Pull the cable or let the phone sleep. The window waits, then carries on.</p></div>
-      <div class="feat"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 7h-9M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></div><h3>Quality presets</h3><p>Balanced, Crisp, Low latency, or your own mix, remembered for each phone.</p></div>
+
+    <!-- The live screen is real DOM; site.js clones it into the phone after every change. -->
+    <div class="demo" data-demo role="group" aria-label="Interactive demo of the mirror window">
+      <div class="side">
+        <p class="hint" data-hint>Click in the window. <br>The phone follows.</p>
+        <div class="phone"><div class="glass" data-clone inert aria-hidden="true"></div></div>
+      </div>
+      <svg class="cable" viewBox="0 0 200 90" preserveAspectRatio="none" aria-hidden="true">
+        <defs><linearGradient id="spectrum" x1="0" x2="1"><stop offset="0" stop-color="#34e0d4"/><stop offset=".5" stop-color="#60a5fa"/><stop offset="1" stop-color="#8b5cf6"/></linearGradient></defs>
+        <path class="wire" d="M2 0C2 60 40 70 90 70S150 40 200 40" vector-effect="non-scaling-stroke"/>
+        <path class="pulse" d="M200 40C150 40 140 70 90 70S2 60 2 0" pathLength="100" vector-effect="non-scaling-stroke" stroke="url(#spectrum)"/>
+      </svg>
+      <div class="win">
+        <div class="win-title"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg><span>Pixel 9 Pro</span><i class="wbtns" aria-hidden="true"><b></b><b></b><b></b></i></div>
+        <div class="win-body">
+          <div class="stage">
+            <div class="screen" data-live data-app="home">
+              <div class="wall"></div>
+              <div class="status"><span data-time>10:24</span><span class="sig"><svg class="ic"><use href="#i-wifi"/></svg><i class="batt"></i></span></div>
+
+              <div class="app home" data-view="home">
+                <div class="bigclock"><strong data-time>10:24</strong><span data-date>Friday, 25 December</span></div>
+                <div class="dock">
+                  <button type="button" data-open="messages"><i style="--c:#2563eb"><svg class="ic"><use href="#i-message"/></svg></i>Messages</button>
+                  <button type="button" data-open="music"><i style="--c:#db2777"><svg class="ic"><use href="#i-music"/></svg></i>Music</button>
+                  <button type="button" data-open="calc"><i style="--c:#ea580c"><svg class="ic"><use href="#i-calc"/></svg></i>Calculator</button>
+                  <button type="button" data-open="timer"><i style="--c:#0f766e"><svg class="ic"><use href="#i-timer"/></svg></i>Stopwatch</button>
+                </div>
+              </div>
+
+              <div class="app messages" data-view="messages" hidden>
+                <div class="chat-head"><i>M</i>Maya</div>
+                <div class="chat" data-chat>
+                  <p>Are you near the studio?</p>
+                  <p class="me">Ten minutes away</p>
+                  <p>Great. Can you bring the tripod?</p>
+                </div>
+                <form class="compose" data-compose><input type="text" aria-label="Message to Maya" placeholder="Text message" autocomplete="off" maxlength="80"><button type="submit" aria-label="Send message"><svg class="ic"><use href="#i-send"/></svg></button></form>
+              </div>
+
+              <div class="app music" data-view="music" hidden>
+                <div class="art" data-art="0"></div>
+                <div class="player">
+                  <strong data-track>Glass Hour</strong><span data-artist>Low Meridian</span>
+                  <div class="seek"><i data-progress style="width:32%"></i></div>
+                  <div class="keys"><button type="button" data-skip="-1" aria-label="Previous track"><svg class="ic"><use href="#i-prev"/></svg></button><button type="button" class="pp" data-play aria-label="Play"><svg class="ic"><use href="#i-play"/></svg></button><button type="button" data-skip="1" aria-label="Next track"><svg class="ic"><use href="#i-next"/></svg></button></div>
+                </div>
+              </div>
+
+              <div class="app calc" data-view="calc" hidden>
+                <output data-out>0</output>
+                <div class="pad" data-pad></div>
+              </div>
+
+              <div class="app timer" data-view="timer" hidden>
+                <div class="dial"><strong data-watch>00:00.0</strong></div>
+                <div class="keys"><button type="button" data-reset>Reset</button><button type="button" class="go" data-start>Start</button></div>
+              </div>
+
+              <div class="app recents" data-view="recents" hidden><div class="cards" data-cards></div></div>
+
+              <div class="volume" data-volume hidden><i style="height:60%"></i></div>
+              <div class="pill"></div>
+            </div>
+            <div class="rec" data-rec hidden><i></i><span>0:00</span></div>
+            <div class="toast" data-toast role="status"></div>
+            <div class="flash" data-flash></div>
+          </div>
+          <div class="bar" role="toolbar" aria-label="Phone controls" aria-orientation="vertical">
+            <button type="button" data-key="back" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+            <button type="button" data-key="home" aria-label="Home"><svg class="ic"><use href="#i-home"/></svg></button>
+            <button type="button" data-key="recents" aria-label="Recent apps"><svg class="ic"><use href="#i-recents"/></svg></button>
+            <hr>
+            <button type="button" data-key="up" aria-label="Volume up"><svg class="ic"><use href="#i-vol2"/></svg></button>
+            <button type="button" data-key="down" aria-label="Volume down"><svg class="ic"><use href="#i-vol1"/></svg></button>
+            <button type="button" data-key="rotate" aria-label="Rotate"><svg class="ic"><use href="#i-rotate"/></svg></button>
+            <button type="button" data-key="screen" aria-label="Phone screen off" aria-pressed="false"><svg class="ic"><use href="#i-sun"/></svg></button>
+            <hr>
+            <button type="button" data-key="shot" aria-label="Screenshot"><svg class="ic"><use href="#i-camera"/></svg></button>
+            <button type="button" data-key="record" aria-label="Record" aria-pressed="false"><svg class="ic"><use href="#i-record"/></svg></button>
+            <button type="button" data-key="mute" aria-label="Mute" aria-pressed="false"><svg class="ic"><use href="#i-mute"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <svg class="ghost" data-ghost viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6.2 1.6L9.6 18.6Z" fill="#fff" stroke="#0e1014" stroke-width="1.4" stroke-linejoin="round"/></svg>
     </div>
   </div>
 </section>
 
-<section id="tech" class="tech">
-  <div class="wrap">
-    <div class="sec-head">
-      <span class="eyebrow">Under the hood</span>
-      <h2>Engineered for the shortest path to your screen.</h2>
-      <p>No FFmpeg, no browser and no video buffer. Just a short native path, written in Rust, from the phone's encoder to your monitor.</p>
+<section class="light" id="connect" aria-labelledby="h-connect">
+  <div class="wrap split">
+    <div>
+      <h2 id="h-connect">Connect with a cable or a QR code</h2>
+      <p class="sub">Turn on USB debugging once, in the phone's Developer options. After that it takes a click.</p>
+      <div class="ways">
+        <div>
+          <h3><svg class="ic" aria-hidden="true"><use href="#i-usb"/></svg>USB cable</h3>
+          <ol><li>Plug the phone in.</li><li>Tap Allow on the phone.</li><li>Click Start mirroring.</li></ol>
+        </div>
+        <div>
+          <h3><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg>Wi-Fi</h3>
+          <ol><li>Open Wireless debugging on the phone.</li><li>Tap Pair device with QR code.</li><li>Point the camera at your PC.</li></ol>
+        </div>
+      </div>
+      <p class="sub small">QR pairing needs Android 11 or newer. A phone that's already plugged in can switch to Wi-Fi with one button.</p>
     </div>
-    <div class="pillars">
-      <div class="pillar">
-        <div class="k">Media Foundation</div>
-        <h3>Hardware decode</h3>
-        <p>H.264 and HEVC are decoded on the GPU into textures that never leave video memory.</p>
+    <img class="shot" src="connect.webp" width="1062" height="791" loading="lazy" decoding="async" alt="The Connect over Wi-Fi page in PrismDesk, with a QR code beside three steps to follow on the phone.">
+  </div>
+</section>
+
+<section class="light" id="dashboard" aria-labelledby="h-dash">
+  <div class="wrap">
+    <div class="head-row">
+      <h2 id="h-dash">Every phone gets its own card</h2>
+      <div class="seg" role="group" aria-label="App theme shown">
+        <button type="button" data-theme="dark" aria-pressed="true">Dark</button><button type="button" data-theme="light" aria-pressed="false">Light</button>
       </div>
-      <div class="pillar">
-        <div class="k">D3D11 · flip-model</div>
-        <h3>Straight to the screen</h3>
-        <p>A flip-model swapchain that holds one frame at most, and works with variable refresh rates.</p>
-      </div>
-      <div class="pillar">
-        <div class="k">scrcpy · adb</div>
-        <h3>A direct line to the phone</h3>
-        <p>scrcpy's own server captures the screen and streams it through adb. Nothing passes through the cloud.</p>
-      </div>
+    </div>
+    <div class="themes" data-shown="dark">
+      <img class="shot" data-shot="dark" src="devices-dark.webp" width="1382" height="761" loading="lazy" decoding="async" alt="The PrismDesk dashboard: a Pixel 9 Pro is live with buttons for screenshot, record, mute, rotate, screen off and on top. A Galaxy Tab S9 is ready to start.">
+      <img class="shot" data-shot="light" src="devices-light.webp" width="1382" height="761" loading="lazy" decoding="async" alt="" aria-hidden="true">
+    </div>
+    <div class="trio">
+      <div><h3>Mirrors several phones</h3><p>Each one opens in its own window, and OBS can capture it.</p></div>
+      <div><h3>Remembers each phone</h3><p>Pick Balanced, Crisp or Low latency, or set size, bit rate and frame rate yourself.</p></div>
+      <div><h3>Moves text and files</h3><p>Copy on one side and paste on the other. Drop an APK to install it, or any file to send it.</p></div>
     </div>
   </div>
 </section>
 
-<section id="download">
+<section id="recording" aria-labelledby="h-rec">
+  <div class="wrap split flip">
+    <div>
+      <h2 id="h-rec">Recordings that turn with the phone</h2>
+      <p class="sub">MP4 files with sound. When the phone rotates, PrismDesk closes one file and starts the next at the right shape, so you get no black bars.</p>
+      <div class="reel" role="img" aria-label="One recording becomes three files: an upright clip, a sideways clip, then an upright clip.">
+        <span class="clip up"><i data-still="messages"></i></span><span class="clip side"><i data-still="music"></i></span><span class="clip up"><i data-still="home"></i></span>
+        <svg class="wave" viewBox="0 0 400 40" preserveAspectRatio="none"><path data-wave d=""/></svg>
+      </div>
+      <p class="sub small">The file is written in short pieces. If the app is cut off mid-recording, everything up to the last second or so still plays.</p>
+    </div>
+    <img class="shot" src="captures.webp" width="1062" height="791" loading="lazy" decoding="async" alt="The Captures page in PrismDesk, showing screenshots and recordings in upright and sideways shapes.">
+  </div>
+</section>
+
+<section id="speed" aria-labelledby="h-speed">
   <div class="wrap">
-    <div class="dl">
-      <h2>Download PrismDesk</h2>
-      <p>Free, open source, and ready to run. Grab the installer or the portable build from GitHub Releases.</p>
-      <div class="cta">
-        <a class="btn btn-primary" href="https://github.com/amrutgawade/PrismDesk/releases/latest" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5"/><path d="M12 15V3"/></svg>
-          Get the latest release
-        </a>
-        <a class="btn btn-ghost" href="https://github.com/amrutgawade/PrismDesk" target="_blank" rel="noopener">Browse the source</a>
-      </div>
-      <div class="req">
-        <span><b>Windows 10 / 11</b> · 64-bit</span>
-        <span><b>Any GPU</b> with H.264 decoding · developed on a GTX 1650</span>
-        <span><b>Android</b> with USB debugging · adb bundled</span>
-      </div>
-      <p class="note">There are no runtimes to install. The build isn't code-signed, so Windows SmartScreen may say “Unknown publisher” the first time. Click <b>More info → Run anyway</b>.</p>
+    <h2 id="h-speed">A short path from phone to screen</h2>
+    <p class="sub">PrismDesk is written in Rust and draws straight to the graphics card. Late frames are dropped, never queued, so lag can't build up.</p>
+    <div class="path">
+      <svg viewBox="0 0 1200 190" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="0" x2="664" y1="0" y2="0"><stop offset="0" stop-color="#fff" stop-opacity=".15"/><stop offset="1" stop-color="#fff"/></linearGradient>
+          <linearGradient id="glassfill" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34e0d4" stop-opacity=".28"/><stop offset="1" stop-color="#7c5cf6" stop-opacity=".28"/></linearGradient>
+        </defs>
+        <path d="M0 104H664" stroke="url(#beam)" stroke-width="2.5" fill="none"/>
+        <g stroke="none"><path d="M690 98 1200 22v20Z" fill="#34e0d4"/><path d="M690 98 1200 46v20Z" fill="#22c3e6"/><path d="M690 98 1200 70v20Z" fill="#60a5fa"/><path d="M690 98 1200 94v20Z" fill="#818cf8"/><path d="M690 98 1200 118v20Z" fill="#8b5cf6"/></g>
+        <path d="M612 164 676 34 740 164Z" fill="#12151a"/><path d="M612 164 676 34 740 164Z" fill="url(#glassfill)" stroke="#e8ebf0" stroke-opacity=".55" stroke-width="1.5" stroke-linejoin="round"/>
+      </svg>
+      <ol>
+        <li><h3>Phone</h3><p>Compresses its own screen as H.264 or HEVC video.</p></li>
+        <li><h3>USB or Wi-Fi</h3><p>Sends it straight to your PC. No account and no cloud.</p></li>
+        <li><h3>Graphics card</h3><p>Decodes it into video memory, where it stays.</p></li>
+        <li><h3>Monitor</h3><p>Shows each frame as it arrives, with one waiting at most.</p></li>
+      </ol>
+    </div>
+    <h3 class="tbl-h">Measured on a realme Pad 3 and a GTX 1650 PC</h3>
+    <dl class="figures">
+      <div><dt>Picture over USB</dt><dd>60 <span>fps</span></dd></div>
+      <div><dt>Picture over Wi-Fi</dt><dd>54 <span>fps</span></dd></div>
+      <div><dt>Click to picture</dt><dd>2 <span>seconds</span></dd></div>
+      <div><dt>Back after Wi-Fi drops</dt><dd>1.2 <span>seconds</span></dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="light" id="shortcuts" aria-labelledby="h-keys">
+  <div class="wrap">
+    <h2 id="h-keys">Mouse and keyboard shortcuts</h2>
+    <p class="sub">Tap, swipe, scroll and type as you'd expect. These save a trip to the toolbar.</p>
+    <div class="keys-grid">
+      <dl><div><dt>Back</dt><dd><kbd>Right click</kbd></dd></div><div><dt>Home</dt><dd><kbd>Middle click</kbd></dd></div><div><dt>Pinch to zoom</dt><dd><kbd>Ctrl</kbd><kbd>Drag</kbd></dd></div><div><dt>Notifications</dt><dd><kbd>Ctrl</kbd><kbd>N</kbd></dd></div></dl>
+      <dl><div><dt>Rotate</dt><dd><kbd>Ctrl</kbd><kbd>L</kbd></dd></div><div><dt>Phone screen off</dt><dd><kbd>Ctrl</kbd><kbd>O</kbd></dd></div><div><dt>Volume</dt><dd><kbd>Ctrl</kbd><kbd>↑ ↓</kbd></dd></div><div><dt>Mute</dt><dd><kbd>Ctrl</kbd><kbd>M</kbd></dd></div></dl>
+      <dl><div><dt>Record</dt><dd><kbd>Ctrl</kbd><kbd>R</kbd></dd></div><div><dt>Copy a screenshot</dt><dd><kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>S</kbd></dd></div><div><dt>Keep on top</dt><dd><kbd>Ctrl</kbd><kbd>T</kbd></dd></div><div><dt>Full screen</dt><dd><kbd>F11</kbd></dd></div></dl>
     </div>
   </div>
 </section>
+
+<section class="light" id="questions" aria-labelledby="h-faq">
+  <div class="wrap faq">
+    <div>
+      <h2 id="h-faq">Questions</h2>
+      <p class="sub">Stuck on something else? <a class="link" href="https://github.com/amrutgawade/PrismDesk/issues">Open an issue on GitHub</a> or write to <a class="link" href="mailto:webdeveloper.amrut@gmail.com">webdeveloper.amrut@gmail.com</a>.</p>
+    </div>
+    <div>
+      <details><summary>How do I turn on USB debugging?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Open Settings, About phone, and tap Build number seven times. Then go to System, Developer options, and turn on USB debugging. On Xiaomi, Redmi and POCO phones, also turn on USB debugging (Security settings), or clicks won't reach the phone.</p></details>
+      <details><summary>Why does Windows say “Unknown publisher”?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>The build isn't code-signed, so SmartScreen warns the first time you run it. Choose More info, then Run anyway. The source is on GitHub if you'd rather check it or build it yourself.</p></details>
+      <details><summary>My phone doesn't appear. What now?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Try another cable or port, because some cables only charge. Then check that USB debugging is on, and set the phone's USB mode to File transfer.</p></details>
+      <details><summary>Does it need root, or an app on the phone?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Neither. PrismDesk copies the small scrcpy server to the phone and runs it only while you're mirroring.</p></details>
+      <details><summary>Will I hear the phone on my PC?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Yes, on Android 11 or newer. On Android 11 itself, unlock the phone before you start mirroring.</p></details>
+      <details><summary>Why is the picture black in some apps?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>Banking and streaming apps block screen capture. That's the app's choice, and PrismDesk can't change it.</p></details>
+      <details><summary>Does it work with an iPhone or a Mac?<svg class="ic" aria-hidden="true"><use href="#i-plus"/></svg></summary><p>No. It connects Android phones and tablets to PCs running 64-bit Windows 10 or 11.</p></details>
+    </div>
+  </div>
+</section>
+
+<section class="close" id="download" aria-labelledby="h-dl">
+  <div class="wrap">
+    <h2 id="h-dl">Download PrismDesk for Windows</h2>
+    <p class="sub" data-release-long>Free, open source and MIT licensed. Pick a build from the latest release.</p>
+    <div class="builds">
+      <a class="build" data-get="setup" href="https://github.com/amrutgawade/PrismDesk/releases/latest"><span><strong>Installer</strong><span>Adds a Start menu entry and an uninstaller.</span></span><em data-size="setup">.exe</em><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></a>
+      <a class="build" data-get="portable" href="https://github.com/amrutgawade/PrismDesk/releases/latest"><span><strong>Portable</strong><span>Unzip it anywhere and run it.</span></span><em data-size="portable">.zip</em><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg></a>
+    </div>
+    <ul class="needs">
+      <li>Windows 10 or 11, 64-bit</li><li>A graphics card that decodes H.264</li><li>An Android phone with USB debugging</li><li>adb is included</li>
+    </ul>
+  </div>
+</section>
+</main>
 
 <footer>
-  <div class="wrap">
-    <div class="foot-top">
-      <div>
-        <div class="brand" style="font-size:18px"><span class="diamond"></span>PrismDesk</div>
-        <p style="margin:12px 0 0;max-width:34ch;color:var(--text2);font-size:14px">See and control your Android phone from Windows.</p>
-      </div>
-      <div class="foot-links">
-        <a href="https://github.com/amrutgawade/PrismDesk" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.58 2 12.25c0 4.53 2.87 8.37 6.84 9.73.5.1.68-.22.68-.49 0-.24-.01-.87-.01-1.71-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.49-1.11-1.49-.91-.63.07-.62.07-.62 1 .07 1.53 1.06 1.53 1.06.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05a9.3 9.3 0 0 1 5 0c1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.79-4.57 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.6.69.49A10.26 10.26 0 0 0 22 12.25C22 6.58 17.52 2 12 2Z"/></svg>
-          Star on GitHub
-        </a>
-        <a href="https://amrut.is-a.dev" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20 15 15 0 0 1 0-20z"/></svg>
-          Portfolio
-        </a>
-        <a class="coffee" href="https://buymeacoffee.com/amrutgawade" target="_blank" rel="noopener">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8z"/><path d="M6 2v2M10 2v2M14 2v2"/></svg>
-          Buy me a coffee
-        </a>
-      </div>
-    </div>
-    <div class="foot-bottom">
-      <span>Designed &amp; built by <a href="https://amrut.is-a.dev" target="_blank" rel="noopener" style="color:var(--accent);font-weight:600">Amrut Gawade</a> · Support: <a href="mailto:webdeveloper.amrut@gmail.com">webdeveloper.amrut@gmail.com</a></span>
-      <span>Bundles scrcpy (Apache-2.0), Geist (OFL-1.1), Lucide (ISC), adb. Not affiliated with Google or Genymobile.</span>
-    </div>
+  <div class="wrap foot">
+    <p class="brand"><svg class="logo" aria-hidden="true"><use href="#i-logo"/></svg>PrismDesk</p>
+    <nav aria-label="Footer">
+      <a href="https://github.com/amrutgawade/PrismDesk">GitHub</a>
+      <a href="https://github.com/amrutgawade/PrismDesk/releases">All releases</a>
+      <a href="https://github.com/amrutgawade/PrismDesk/blob/master/LICENSE">Licence</a>
+      <a href="https://buymeacoffee.com/amrutgawade">Buy me a coffee</a>
+    </nav>
+    <p class="legal">Made by <a href="https://amrut.is-a.dev">Amrut Gawade</a>. Bundles scrcpy (Apache-2.0), Geist (OFL-1.1), Lucide (ISC) and adb. Not affiliated with Google or Genymobile.</p>
   </div>
 </footer>
-
 </body>
 </html>

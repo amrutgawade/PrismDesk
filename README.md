@@ -18,7 +18,7 @@
 
 ---
 
-![The PrismDesk dashboard, mirroring a phone](docs/dashboard.png)
+![The PrismDesk dashboard, mirroring a phone](docs/devices-dark.webp)
 
 ## Features
 
